@@ -13,6 +13,14 @@ test.describe('Sightline demo story (idea.md 2.4)', () => {
 
     const evidence = page.locator('.evidence-badge .evidence-counts').first();
     await expect(evidence).toContainText(/n = \d+\/\d+ rounds/);
+    const chipText = (await evidence.textContent()) ?? '';
+    const chipMatch = chipText.match(/n = (\d+)\/(\d+) rounds, (\d+)/);
+    expect(chipMatch).not.toBeNull();
+    if (chipMatch !== null) {
+      expect(Number(chipMatch[1])).toBeGreaterThan(0);
+      expect(Number(chipMatch[3])).toBeGreaterThan(0);
+    }
+    await expect(page.locator('.canvas-overlay')).toHaveCount(0);
 
     const canvas = page.locator('canvas.heatmap-canvas').first();
     await expect(canvas).toBeVisible();
@@ -57,7 +65,7 @@ test.describe('Sightline demo story (idea.md 2.4)', () => {
     await expect(castBtn).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('.atlas-subtitle')).toContainText('Exact cast positions');
 
-    const includeLowBtn = page.getByRole('button', { name: /Include \d+ low-sample groups/i });
+    const includeLowBtn = page.getByRole('button', { name: /Include \d+ low-sample abilities/i });
     if (await includeLowBtn.isVisible()) {
       await includeLowBtn.click();
       await expect(includeLowBtn).toHaveCount(0);

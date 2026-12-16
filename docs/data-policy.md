@@ -13,11 +13,15 @@ anything that contains them.
 
 ## Exports (what ships in `web/public/data/`)
 
-Only precomputed aggregates, one JSON file per documented schema:
+Only precomputed aggregates, one JSON file per documented schema. Files ship gzipped as `<name>.json.gz`
+(level 9, mtime 0 for reproducible bytes); only `manifest.json` stays plain and declares the compression.
 
-1. **Map geometry**: per-map bounds, walkability raster (binned counts on a fixed grid), hand-labeled callouts.
-2. **Heat grids**: fixed-size binned grids (64x64 or 128x128) per map, team, ability (or weapon holder), side,
-   time window and round phase. Cells hold counts only.
+1. **Map geometry**: per-map bounds, walkability raster (log-normalized binned tick density, 0..255, on a
+   fixed 96x96 grid), hand-labeled callouts anchored on aggregate plant clusters.
+2. **Heat grids**: fixed-size binned grids (48x48 utility bins; bin counts are recorded in the manifest)
+   per map, team, ability (or weapon holder), side, time window and round phase. Cells hold aggregate
+   values only: integer counts, the log-normalized density raster, or documented confidence-weighted
+   sums; never event rows or per-event positions.
 3. **Tendency stats**: counts, rates and their denominators (rounds, matches), patch ranges as labels,
    per-player and per-agent breakdowns keyed by display name or short numeric team/player IDs.
 4. **Setup fingerprints**: cluster centers (one x/y per cluster), spread, support counts, and a short label.
@@ -30,8 +34,9 @@ Only precomputed aggregates, one JSON file per documented schema:
 
 - No GRID event, envelope, game or map UUIDs anywhere in an exported file (regex check for canonical UUIDs).
 - No event-level records: no arrays of per-event rows, no field named like `eventId`, `occurredAt`,
-  `grid_event_id`, `sequenceNumber`, no raw per-round position lists. Positions appear only inside
-  fixed-length numeric grid arrays or as cluster centers with support.
+  `grid_event_id`, `sequenceNumber`, no raw per-round position lists. Positions appear only as fixed-grid
+  bin centers (dense rasters, or sparse cells snapped to the announced bin lattice) or as cluster centers
+  with support.
 - Every exported file validates against a declared schema (allowlist of top-level keys and value shapes);
   unknown keys fail the test.
 - Every rate carries its denominator fields (`n`, `denominator`, or `rounds`/`matches` alongside).

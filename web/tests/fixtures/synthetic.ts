@@ -3,6 +3,7 @@ import type { Manifest, TeamMapBundle } from '../../src/data/types';
 export const SYNTHETIC_MANIFEST: Manifest = {
   code_version: '0.4.0',
   generated_at: '2026-01-01T00:00:00Z',
+  compression: 'gzip',
   min_sample_default: 8,
   width_bins: 48,
   density_bins: 96,
@@ -110,6 +111,12 @@ export const SYNTHETIC_TEAM_MAP: TeamMapBundle = {
       'attacker:pre': 22,
       'attacker:post': 12,
     },
+  },
+  ability_margins: {
+    'alarmbot|defender|landing': { n_rounds: 14, n_matches: 2 },
+    'alarmbot|defender|cast': { n_rounds: 12, n_matches: 2 },
+    'turret|defender|landing': { n_rounds: 5, n_matches: 1 },
+    'recon-bolt|attacker|landing': { n_rounds: 10, n_matches: 2 },
   },
   groups: [
     {
@@ -243,4 +250,34 @@ export const SYNTHETIC_TEAM_MAP: TeamMapBundle = {
     },
   ],
   fingerprint_coverage: [],
+};
+
+export const SYNTHETIC_TEAM_MAP_MICRO: TeamMapBundle = {
+  ...SYNTHETIC_TEAM_MAP,
+  groups: [
+    ...SYNTHETIC_TEAM_MAP.groups,
+    {
+      group_id: 5,
+      layer: 'landing',
+      ability: 'alarmbot',
+      side: 'defender',
+      round_type: 'eco',
+      time_bucket: '30-40',
+      phase: 'pre',
+      player: 'PlayerA',
+      agent: 'killjoy',
+      year: '2026',
+      opponent_team_id: '3429',
+      n_rounds: 3,
+      n_matches: 1,
+      patches: ['12.11'],
+      events: ['Split 2'],
+      first_date: '2026-07-20',
+      last_date: '2026-07-20',
+      low_sample: true,
+      patch: '12.11',
+      event: 'Split 2',
+    },
+  ],
+  cells: [...SYNTHETIC_TEAM_MAP.cells, [5, 3000.0, 4500.0, 2.4, 3]],
 };

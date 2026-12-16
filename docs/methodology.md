@@ -113,12 +113,25 @@ from checkpoint stats are kept as a cross-check but all engagement analysis uses
 ## 7. Samples and evidence rules
 
 Every displayed number carries its denominator (rounds and matches, patch range). Default minimum sample
-is 8 rounds, adjustable in the UI; below it a low-sample badge, never a silent hide. Counter-plan cards
-require support >= 60% AND >= 10 rounds and are pure deterministic templates over the aggregates.
+is 8 rounds, adjustable in the UI; below it a low-sample badge, never a silent hide. Heatmap gating is
+applied at the ABILITY-SIDE level: an ability's cells enter the heat when that ability has casts in at
+least 8 rounds on the selected side and layer (`ability_margins`, computed at build time as distinct
+rounds and series per ability, side and layer, across all micro-groups). Gating per micro-group (ability
+x time bucket x round type x player x ...) would hide almost everything, because a 20-round tendency
+splits into many 1-3 round cells; the sidebar fingerprints and low-sample badges still show the fine
+detail. The evidence chip names the richest selected ability and its own margin, for example
+"Shear n = 28/87 rounds, 3 matches": Shear was cast in 28 of 87 defender rounds on Lotus across 3 series.
+Cell tooltips count casts, not rounds ("12 casts / 87 rounds"), because a round can hold several casts.
+Counter-plan cards require support >= 60% AND >= 10 rounds and are pure deterministic templates over the
+aggregates.
 
 ## 8. What ships to the browser
 
 Only aggregates leave DuckDB: binned grid cells (48x48 per map, bin centers only), counts, percentages,
 cluster centers with support >= 4, and window summaries. No raw event rows, no per-event positions, no
-GRID UUID identifiers (players appear by display name, teams by public numeric id). An automated test
-enforces docs/data-policy.md on every export.
+GRID UUID identifiers (players appear by display name, teams by public numeric id). Every data file is
+gzipped (`<name>.json.gz`, level 9, mtime 0 for reproducible bytes); only `manifest.json` stays plain and
+declares `"compression": "gzip"`. The loader decompresses in the browser with DecompressionStream and
+also accepts hosts that transparently decode `.gz` responses. The full-corpus export is 818 files,
+about 7.0 MB compressed, with no pruned dimensions. An automated test enforces docs/data-policy.md on
+every export, decompressing transparently and keeping every assertion.

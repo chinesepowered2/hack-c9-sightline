@@ -1,4 +1,5 @@
 import type {
+  AbilityMargin,
   AggressionKind,
   Bounds,
   Callout,
@@ -217,9 +218,19 @@ export function validateManifest(raw: unknown): Manifest {
   const valArr = expectArray(rec['validation'], 'manifest.validation');
   const validation = valArr.map((item, idx) => validateValidationRow(item, `manifest.validation[${idx}]`));
 
+  const compressionRaw = rec['compression'];
+  let compression: 'gzip' | 'none' = 'none';
+  if (compressionRaw !== undefined) {
+    if (compressionRaw !== 'gzip' && compressionRaw !== 'none') {
+      throw new SchemaError('manifest.compression', `expected gzip or none, got "${String(compressionRaw)}"`);
+    }
+    compression = compressionRaw;
+  }
+
   return {
     code_version: expectString(rec['code_version'], 'manifest.code_version'),
     generated_at: expectString(rec['generated_at'], 'manifest.generated_at'),
+    compression,
     min_sample_default: expectNumber(rec['min_sample_default'], 'manifest.min_sample_default'),
     width_bins: expectNumber(rec['width_bins'], 'manifest.width_bins'),
     density_bins: expectNumber(rec['density_bins'], 'manifest.density_bins'),
@@ -374,6 +385,32 @@ export function validateTeamMapBundle(raw: unknown): TeamMapBundle {
   const fpsArr = expectArray(rec['fingerprints'], 'teamMap.fingerprints');
   const covArr = expectArray(rec['fingerprint_coverage'], 'teamMap.fingerprint_coverage');
 
+  const cellSchema = expectStringArray(rec['cell_schema'], 'teamMap.cell_schema');
+  const expectedSchema = ['group_id', 'cx', 'cy', 'weight_sum', 'n'];
+  if (
+    cellSchema.length !== expectedSchema.length ||
+    cellSchema.some((col, idx) => col !== expectedSchema[idx])
+  ) {
+    throw new SchemaError(
+      'teamMap.cell_schema',
+      `expected exactly [${expectedSchema.join(', ')}], got [${cellSchema.join(', ')}]`,
+    );
+  }
+
+  const amRec = expectRecord(rec['ability_margins'], 'teamMap.ability_margins');
+  const abilityMargins: Record<string, AbilityMargin> = {};
+  for (const [k, v] of Object.entries(amRec)) {
+    const parts = k.split('|');
+    if (parts.length !== 3 || (parts[0] ?? '') === '') {
+      throw new SchemaError('teamMap.ability_margins', `malformed key "${k}"`);
+    }
+    const mrec = expectRecord(v, `teamMap.ability_margins.${k}`);
+    abilityMargins[k] = {
+      n_rounds: expectNumber(mrec['n_rounds'], `teamMap.ability_margins.${k}.n_rounds`),
+      n_matches: expectNumber(mrec['n_matches'], `teamMap.ability_margins.${k}.n_matches`),
+    };
+  }
+
   return {
     team_id: expectString(rec['team_id'], 'teamMap.team_id'),
     team_name: expectString(rec['team_name'], 'teamMap.team_name'),
@@ -381,8 +418,9 @@ export function validateTeamMapBundle(raw: unknown): TeamMapBundle {
     width_bins: expectNumber(rec['width_bins'], 'teamMap.width_bins'),
     bounds: validateBounds(rec['bounds'], 'teamMap.bounds'),
     pruned_dimensions: expectStringArray(rec['pruned_dimensions'], 'teamMap.pruned_dimensions'),
-    cell_schema: expectStringArray(rec['cell_schema'], 'teamMap.cell_schema'),
+    cell_schema: cellSchema,
     margins: validateCubeMargins(rec['margins'], 'teamMap.margins'),
+    ability_margins: abilityMargins,
     groups: groupsArr.map((item, idx) => validateCubeGroup(item, `teamMap.groups[${idx}]`)),
     cells: cellsArr.map((item, idx) => validateCubeCell(item, `teamMap.cells[${idx}]`)),
     fingerprints: fpsArr.map((item, idx) => validateFingerprint(item, `teamMap.fingerprints[${idx}]`)),

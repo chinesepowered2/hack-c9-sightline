@@ -2,6 +2,27 @@
 
 Credits and request metadata, newest first.
 
+## 2026-12-16 03:58 UTC: First Nexus run in production (consolidated review)
+
+- The --review pass over milestones 1-6 ran entirely on custom:nexus (Fireworks "auto"): 750 calls,
+  1.57M input tokens, 19.46M cache reads, 164K output tokens, cost 0.0 reported by Junie (the custom
+  model profile has no price table, so actual Fireworks billing, if any, appears only in the Fireworks
+  dashboard). Zero further JetBrains credits spent; no Anthropic models anywhere.
+- Findings recovered from subagent transcripts after the main agent hit its step cap; triage in
+  docs/review-triage.md. All follow-up coding tasks (7-11) also run on Nexus per the standing switch.
+
+## 2026-12-16 03:51 UTC: JetBrains AI quota exhausted, Nexus fallback ACTIVATED
+
+- The task-7 review run on gemini-4-neon failed at start with the account balance error ("All tokens in your
+  account have been spent"). This is the pre-authorized switch signal: from this point every Junie run uses
+  `--model custom:nexus` (Fireworks Nexus Auto) started with `env -u JUNIE_API_KEY`, spending ZERO further
+  JetBrains credits. Never any Anthropic model; the Nexus profile routes to Fireworks "auto".
+- Final JetBrains-side tally from the six feature tasks' llmUsage: gemini-4-neon $13.017 across 169 calls,
+  gpt-6-luna helpers $0.097, gemini-3.5-flash-lite $0.010; total about $13.12. The Air counter itself never
+  moved (direct-key traffic bypasses the gateway); the quota error is the authoritative exhausted signal.
+- All six feature milestones were completed on gemini-4-neon before exhaustion; only review/polish runs
+  remain on Nexus.
+
 ## 2026-12-16 01:48 UTC (after task 3)
 
 - Junie task 3 usage: gemini-4-neon $2.0476 (30 calls), gpt-6-luna helpers $0.0159, gemini-3.5-flash-lite

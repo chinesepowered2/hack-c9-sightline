@@ -44,6 +44,7 @@ export interface ManifestCounts {
 export interface Manifest {
   readonly code_version: string;
   readonly generated_at: string;
+  readonly compression: 'gzip' | 'none';
   readonly min_sample_default: number;
   readonly width_bins: number;
   readonly density_bins: number;
@@ -156,6 +157,11 @@ export interface FingerprintCoverage {
   readonly coverage: number;
 }
 
+export interface AbilityMargin {
+  readonly n_rounds: number;
+  readonly n_matches: number;
+}
+
 export interface TeamMapBundle {
   readonly team_id: string;
   readonly team_name: string;
@@ -165,6 +171,7 @@ export interface TeamMapBundle {
   readonly pruned_dimensions: readonly string[];
   readonly cell_schema: readonly string[];
   readonly margins: CubeMargins;
+  readonly ability_margins: Readonly<Record<string, AbilityMargin>>;
   readonly groups: readonly CubeGroup[];
   readonly cells: readonly CubeCell[];
   readonly fingerprints: readonly Fingerprint[];

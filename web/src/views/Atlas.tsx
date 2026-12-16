@@ -275,14 +275,9 @@ export function Atlas({
     setFocusedCellKey(next.key);
   };
 
-  const activeCellSharePct =
-    activeCell !== null && aggregation !== null && aggregation.denomRounds > 0
-      ? Math.round((activeCell.n / aggregation.denomRounds) * 100)
-      : 0;
-
   const liveAnnouncement =
     activeCell !== null && aggregation !== null
-      ? `Cell at (${Math.round(activeCell.cx)}, ${Math.round(activeCell.cy)}) cm: n=${activeCell.n}, weight=${activeCell.weightSum.toFixed(2)}, ${activeCellSharePct}% of ${aggregation.denomRounds} filtered rounds.`
+      ? `Cell at (${Math.round(activeCell.cx)}, ${Math.round(activeCell.cy)}) cm: n=${activeCell.n}, weight=${activeCell.weightSum.toFixed(2)}, ${activeCell.n} casts across ${aggregation.denomRounds} filtered rounds.`
       : '';
 
   return (
@@ -315,9 +310,14 @@ export function Atlas({
           </div>
           {aggregation !== null ? (
             <EvidenceBadge
-              nRounds={aggregation.contributingRounds}
+              label={
+                aggregation.chipAbility !== null
+                  ? formatAbilityLabel(aggregation.chipAbility.ability)
+                  : undefined
+              }
+              nRounds={aggregation.chipAbility?.nRounds ?? 0}
               denomRounds={aggregation.denomRounds}
-              nMatches={aggregation.nMatches}
+              nMatches={aggregation.chipAbility?.nMatches ?? 0}
               minSample={filters.minSample}
               patches={aggregation.patches}
               lowSampleOverride={aggregation.isLowSample}
@@ -350,7 +350,7 @@ export function Atlas({
               {!loading && aggregation !== null && aggregation.cells.length === 0 ? (
                 <div className="canvas-overlay">
                   No cells match active filters.
-                  {aggregation.excludedLowSampleGroupCount > 0 ? (
+                  {aggregation.excludedLowSampleAbilityCount > 0 ? (
                     <button
                       type="button"
                       className="btn-small"
@@ -358,7 +358,7 @@ export function Atlas({
                         onChangeFilters((prev) => ({ ...prev, includeLowSample: true }))
                       }
                     >
-                      Include {aggregation.excludedLowSampleGroupCount} low-sample groups
+                      Include {aggregation.excludedLowSampleAbilityCount} low-sample abilities
                     </button>
                   ) : null}
                 </div>
@@ -389,9 +389,9 @@ export function Atlas({
                     <strong>{activeCell.weightSum.toFixed(2)}</strong>
                   </div>
                   <div className="tooltip-row">
-                    <span>Share of filtered rounds</span>
+                    <span>Casts across filtered rounds</span>
                     <strong>
-                      {activeCell.n}/{aggregation.denomRounds} ({activeCellSharePct}%)
+                      {activeCell.n} casts / {aggregation.denomRounds} rounds
                     </strong>
                   </div>
                   {filters.layer === 'landing' ? (

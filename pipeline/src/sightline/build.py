@@ -295,6 +295,7 @@ class TeamMapUtility:
     width_bins: int
     bounds: dict[str, float]
     margins: TeamMapMargins
+    ability_margins: dict[str, dict[str, int]]
     groups: list[CubeGroup]
     cells: list[CubeCell]
     fingerprints: list[SetupFingerprint]
@@ -1441,6 +1442,13 @@ def build_aggregates(
         cube_dates_acc: dict[tuple[str, str], dict[GroupKey, list[str]]] = defaultdict(
             lambda: defaultdict(list)
         )
+        AbilityKey = tuple[str, str, str]
+        ability_rounds_acc: dict[tuple[str, str], dict[AbilityKey, set[tuple[str, str, int]]]] = (
+            defaultdict(lambda: defaultdict(set))
+        )
+        ability_series_acc: dict[tuple[str, str], dict[AbilityKey, set[str]]] = defaultdict(
+            lambda: defaultdict(set)
+        )
 
         # Early landing casts for DBSCAN setup fingerprints
         # Key: (team_id, map, side, player_id, agent, ability)
@@ -1548,6 +1556,8 @@ def build_aggregates(
                     cell[1] += 1.0
                 cube_rounds_acc[tm_key][gkey_cast].add((sid, gid, rnum))
                 cube_series_acc[tm_key][gkey_cast].add(sid)
+                ability_rounds_acc[tm_key][(ability, side, "cast")].add((sid, gid, rnum))
+                ability_series_acc[tm_key][(ability, side, "cast")].add(sid)
                 if ginfo["date"]:
                     cube_dates_acc[tm_key][gkey_cast].append(ginfo["date"])
 
@@ -1575,6 +1585,8 @@ def build_aggregates(
                     cell[1] += 1.0
                 cube_rounds_acc[tm_key][gkey_land].add((sid, gid, rnum))
                 cube_series_acc[tm_key][gkey_land].add(sid)
+                ability_rounds_acc[tm_key][(ability, side, "landing")].add((sid, gid, rnum))
+                ability_series_acc[tm_key][(ability, side, "landing")].add(sid)
                 if ginfo["date"]:
                     cube_dates_acc[tm_key][gkey_land].append(ginfo["date"])
 
@@ -1761,6 +1773,13 @@ def build_aggregates(
                 )
 
             fps.sort(key=lambda f: (-f.share, -f.n_rounds, f.side, f.player, f.ability))
+            ability_margins = {
+                f"{a}|{s}|{lay}": {
+                    "n_rounds": len(ability_rounds_acc[tm_key][(a, s, lay)]),
+                    "n_matches": len(ability_series_acc[tm_key][(a, s, lay)]),
+                }
+                for (a, s, lay) in sorted(ability_rounds_acc.get(tm_key, {}).keys())
+            }
             team_maps[tid][mname] = TeamMapUtility(
                 team_id=tid,
                 team_name=tname,
@@ -1768,6 +1787,7 @@ def build_aggregates(
                 width_bins=UTILITY_BINS,
                 bounds=_bounds_dict(grid),
                 margins=margins,
+                ability_margins=ability_margins,
                 groups=groups,
                 cells=cells,
                 fingerprints=fps,

@@ -25,14 +25,31 @@ export function buildDataUrl(relativePath: string): string {
   return `${normalizedBase}data/${cleanRel}`;
 }
 
-async function fetchJson(relativePath: string): Promise<unknown> {
+async function fetchRaw(relativePath: string): Promise<unknown> {
   const url = buildDataUrl(relativePath);
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Failed to fetch ${relativePath}: HTTP ${response.status}`);
   }
-  const parsed: unknown = await response.json();
+  const buf = await response.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const text = await new Response(stream).text();
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  }
+  const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
   return parsed;
+}
+
+async function fetchJson(relativePath: string): Promise<unknown> {
+  if (relativePath === 'manifest.json') {
+    return fetchRaw(relativePath);
+  }
+  const manifest = await loadManifest();
+  const suffix = manifest.compression === 'gzip' && relativePath.endsWith('.json') ? '.gz' : '';
+  return fetchRaw(`${relativePath}${suffix}`);
 }
 
 let manifestCache: Promise<Manifest> | null = null;
@@ -55,7 +72,7 @@ export function clearLoaderCaches(): void {
 
 export function loadManifest(): Promise<Manifest> {
   if (manifestCache === null) {
-    manifestCache = fetchJson('manifest.json').then(validateManifest).catch((err: unknown) => {
+    manifestCache = fetchRaw('manifest.json').then(validateManifest).catch((err: unknown) => {
       manifestCache = null;
       throw err;
     });

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import shutil
 from collections import defaultdict
@@ -30,10 +31,16 @@ class ExportSummary:
     pruned_dimensions: list[str]
 
 
-def _write_json(path: Path, payload: Any) -> int:
+def _write_json(path: Path, payload: Any, *, compress: bool) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
-    path.write_text(text, encoding="utf-8")
+    if compress:
+        with path.open("wb") as handle, gzip.GzipFile(
+            filename="", mode="wb", fileobj=handle, compresslevel=9, mtime=0
+        ) as gz:
+            gz.write(text.encode("utf-8"))
+    else:
+        path.write_text(text, encoding="utf-8")
     return path.stat().st_size
 
 
@@ -280,6 +287,13 @@ def _format_team_map_payload(
             "by_round_type": dict(margins.get("by_round_type", {})),
             "by_side_phase": dict(margins.get("by_side_phase", {})),
         },
+        "ability_margins": {
+            str(key): {
+                "n_rounds": int(val["n_rounds"]),
+                "n_matches": int(val["n_matches"]),
+            }
+            for key, val in sorted(raw.get("ability_margins", {}).items())
+        },
         "groups": groups_out,
         "cells": cells_out,
         "fingerprints": fps_out,
@@ -373,8 +387,10 @@ def _write_all_exports(
     file_sizes: dict[str, int] = {}
 
     def record(rel_path: str, category: str, payload: Any) -> None:
-        size = _write_json(out_dir / rel_path, payload)
-        file_sizes[rel_path] = size
+        is_manifest = rel_path == "manifest.json"
+        stored_rel = rel_path if is_manifest else f"{rel_path}.gz"
+        size = _write_json(out_dir / stored_rel, payload, compress=not is_manifest)
+        file_sizes[stored_rel] = size
         category_bytes[category] += size
 
     # 1. maps/<map>/density.json + callouts.json
@@ -520,6 +536,7 @@ def _write_all_exports(
     manifest_payload = {
         "code_version": str(artifacts.get("code_version", CODE_VERSION)),
         "generated_at": datetime.now(tz=UTC).isoformat(),
+        "compression": "gzip",
         "min_sample_default": MIN_SAMPLE_DEFAULT,
         "width_bins": UTILITY_BINS,
         "density_bins": DENSITY_BINS,

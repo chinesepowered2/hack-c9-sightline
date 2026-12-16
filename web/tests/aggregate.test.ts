@@ -5,7 +5,7 @@ import {
   formatFingerprintShare,
   type AggregationFilters,
 } from '../src/data/aggregate';
-import { SYNTHETIC_TEAM_MAP } from './fixtures/synthetic';
+import { SYNTHETIC_TEAM_MAP, SYNTHETIC_TEAM_MAP_MICRO } from './fixtures/synthetic';
 
 const BASE_FILTERS: AggregationFilters = {
   side: 'defender',
@@ -25,9 +25,13 @@ describe('cube aggregation and low-sample gating', () => {
     const res = aggregateCube(SYNTHETIC_TEAM_MAP, BASE_FILTERS);
     expect(res.matchingGroupCount).toBe(2);
     expect(res.includedGroupCount).toBe(1);
-    expect(res.excludedLowSampleGroupCount).toBe(1);
+    expect(res.excludedLowSampleAbilityCount).toBe(1);
     expect(res.lowSampleSummaries).toHaveLength(1);
     expect(res.lowSampleSummaries[0]?.ability).toBe('turret');
+    expect(res.chipAbility?.ability).toBe('alarmbot');
+    expect(res.chipAbility?.nRounds).toBe(14);
+    expect(res.chipAbility?.nMatches).toBe(2);
+    expect(res.isLowSample).toBe(false);
 
     expect(res.cells).toHaveLength(1);
     expect(res.cells[0]?.n).toBe(12);
@@ -44,7 +48,7 @@ describe('cube aggregation and low-sample gating', () => {
       includeLowSample: true,
     });
     expect(res.includedGroupCount).toBe(2);
-    expect(res.excludedLowSampleGroupCount).toBe(0);
+    expect(res.excludedLowSampleAbilityCount).toBe(0);
     expect(res.cells).toHaveLength(2);
 
     const shared = res.cells.find((c) => c.cx === 2500 && c.cy === 4000);
@@ -78,6 +82,33 @@ describe('cube aggregation and low-sample gating', () => {
     expect(atkRecon.cells[0]?.cx).toBe(8000);
     expect(atkRecon.denomRounds).toBe(12);
     expect(atkRecon.cells[0]?.meanConfidence).toBeCloseTo(0.4, 5);
+  });
+
+  it('gates at ability-side level: tiny micro-groups of a strong ability stay in the heat', () => {
+    const res = aggregateCube(SYNTHETIC_TEAM_MAP_MICRO, BASE_FILTERS);
+    expect(res.matchingGroupCount).toBe(3);
+    expect(res.includedGroupCount).toBe(2);
+    expect(res.excludedLowSampleAbilityCount).toBe(1);
+    expect(res.cells).toHaveLength(2);
+    const micro = res.cells.find((c) => c.cx === 3000 && c.cy === 4500);
+    expect(micro).toBeDefined();
+    expect(micro?.n).toBe(3);
+    expect(res.chipAbility?.ability).toBe('alarmbot');
+    expect(res.chipAbility?.nRounds).toBe(14);
+    expect(res.isLowSample).toBe(false);
+  });
+
+  it('flags an empty filtered result as low sample with no chip ability', () => {
+    const res = aggregateCube(SYNTHETIC_TEAM_MAP, {
+      ...BASE_FILTERS,
+      abilities: ['nonexistent-ability'],
+    });
+    expect(res.matchingGroupCount).toBe(0);
+    expect(res.includedGroupCount).toBe(0);
+    expect(res.cells).toHaveLength(0);
+    expect(res.chipAbility).toBeNull();
+    expect(res.isLowSample).toBe(true);
+    expect(res.nMatches).toBe(0);
   });
 });
 

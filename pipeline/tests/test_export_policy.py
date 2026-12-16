@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import re
 from pathlib import Path
@@ -46,6 +47,7 @@ TOP_LEVEL_ALLOWLIST: dict[str, set[str]] = {
     "manifest": {
         "code_version",
         "generated_at",
+        "compression",
         "min_sample_default",
         "width_bins",
         "density_bins",
@@ -67,6 +69,7 @@ TOP_LEVEL_ALLOWLIST: dict[str, set[str]] = {
         "pruned_dimensions",
         "cell_schema",
         "margins",
+        "ability_margins",
         "groups",
         "cells",
         "fingerprints",
@@ -96,6 +99,8 @@ HAS_DATA = (DATA_DIR / "val" / "series.csv").exists() and (DATA_DIR / "meta" / "
 
 
 def _classify_export_file(rel_path: str) -> str:
+    if rel_path.endswith(".json.gz"):
+        rel_path = rel_path[: -len(".gz")]
     if rel_path == "manifest.json":
         return "manifest"
     if rel_path.startswith("maps/") and rel_path.endswith("/density.json"):
@@ -154,9 +159,18 @@ def _lattice_sets(bounds: dict[str, Any], width_bins: int) -> tuple[set[float], 
     return xs, ys
 
 
+def _read_export_json(path: Path) -> Any:
+    if path.name.endswith(".json.gz"):
+        with gzip.open(path, "rt", encoding="utf-8") as handle:
+            return json.load(handle)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def assert_export_dir_complies_with_policy(export_dir: Path) -> None:
     """Enforce docs/data-policy.md across every JSON file in export_dir."""
-    json_files = sorted(export_dir.rglob("*.json"))
+    json_files = sorted(
+        [*export_dir.rglob("*.json"), *export_dir.rglob("*.json.gz")]
+    )
     assert len(json_files) > 0, "No JSON files exported"
 
     manifest_path = export_dir / "manifest.json"
@@ -165,11 +179,17 @@ def assert_export_dir_complies_with_policy(export_dir: Path) -> None:
     assert manifest["min_sample_default"] == 8
     assert manifest["width_bins"] == UTILITY_BINS
     assert manifest["code_version"] == CODE_VERSION
+    assert manifest["compression"] == "gzip"
+    for entry in manifest["files"]:
+        if entry != "manifest.json":
+            assert entry.endswith(".json.gz"), f"Uncompressed data file listed: {entry}"
 
     for jf in json_files:
         rel = jf.relative_to(export_dir).as_posix()
         kind = _classify_export_file(rel)
-        data = json.loads(jf.read_text(encoding="utf-8"))
+        if kind != "manifest":
+            assert rel.endswith(".json.gz"), f"Data file not gzipped: {rel}"
+        data = _read_export_json(jf)
         assert isinstance(data, dict)
 
         allowed = TOP_LEVEL_ALLOWLIST[kind]
@@ -181,6 +201,12 @@ def assert_export_dir_complies_with_policy(export_dir: Path) -> None:
 
         if kind == "team_map":
             xs, ys = _lattice_sets(data["bounds"], int(data["width_bins"]))
+            for key, margin in data["ability_margins"].items():
+                parts = key.split("|")
+                assert len(parts) == 3 and parts[1] in {"attacker", "defender", "unknown"}
+                assert parts[2] in {"cast", "landing"}
+                assert isinstance(margin["n_rounds"], int) and margin["n_rounds"] >= 0
+                assert isinstance(margin["n_matches"], int) and margin["n_matches"] >= 0
             for g in data["groups"]:
                 assert isinstance(g["n_rounds"], int) and g["n_rounds"] >= 0
                 assert isinstance(g["n_matches"], int) and g["n_matches"] >= 0

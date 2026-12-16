@@ -4,6 +4,50 @@ Every Junie run: date, task, model, session id, files changed, tests, outcome, t
 Model rule: gemini-4-neon via JetBrains AI (owner's choice), custom:nexus only on owner instruction or quota
 exhaustion. Never an Anthropic model, never a mix.* preset.
 
+## 2026-12-16 04:02-04:45 UTC: Task 7, gating fix + honest chip + gzip export (Nexus attempts, then conductor)
+
+- Nexus attempt 1: session-261216-040238-ixlo, 357 s, 281 calls, cost 0.0 reported. Hit the default
+  150-step limit with ZERO edits (pure file exploration: 31 reads of build.py alone).
+- Nexus attempt 2 (same session resumed with --max-steps 500 and an explicit stop-exploring instruction):
+  1182 s, again zero edits, step limit again. Conclusion: the Fireworks "auto" router behind custom:nexus
+  can review via subagents but does not produce implementation edits on this codebase. No further Junie
+  coding runs attempted; JetBrains credits remain exhausted and untouched.
+- Conductor implemented the task directly (deviation from "Junie writes features", forced by the quota
+  exhaustion plus a non-functional fallback; disclosed to the owner in-thread and in docs/needs-user.md):
+  build-computed ability_margins per (ability, side, layer) with distinct rounds/series, ability-side
+  low-sample gating replacing per-micro-group gating, richest-ability evidence chip ("Shear n = 28/87
+  rounds, 3 matches" on the default view), cast-count tooltip relabel, zero-included-groups now flagged
+  low sample, exact cell_schema equality check, gzip level 9 mtime 0 export of every file except
+  manifest.json (manifest declares compression), gzip-sniffing web loader (also accepts hosts that
+  pre-decode .gz), gzip-aware policy test keeping every assertion, 5 new web tests (2 aggregation
+  semantics, 3 loader roundtrips incl. node CompressionStream gzip fixture), stronger E2E default-heat
+  assertions (chip numerator > 0, matches > 0, no empty overlay).
+- Size budget effect: full unpruned cube now fits, 818 files, 7.0 MB total (was 140 MB pruned);
+  patch/event filter dimensions RESTORED (pruned_dimensions: none).
+- Conductor verification: pytest 42/42 (108 s), ruff clean, mypy clean (16 files), tsc clean,
+  vitest 29/29, vite build 98.8 KB gzip JS, Playwright 1 passed, policy check PASS on the real export,
+  browser screenshot of the default Atlas showing real heat and the honest chip.
+
+## 2026-12-16 03:52 UTC: Consolidated review of milestones 1-6 (custom:nexus, quota fallback)
+
+- Session: session-261216-035206-8l45. Duration about 348 s. Flags: --trust-project --skip-update-check
+  --model custom:nexus --output-format json --review, started with env -u JUNIE_API_KEY. The preceding
+  --review attempt on gemini-4-neon (session-261216-035153-15zg) failed instantly on the quota error
+  ("All tokens in your account have been spent") and produced nothing.
+- Scope: full diff a6be469..a2eb76b, four specialist subagents (pipeline-core, pipeline-analysis,
+  web-data, web-ui), read-only. The main agent hit its 150-step cap, so the CLI JSON result was empty
+  and the lifecycle shows FAILED; all four subagents finished and their complete finding lists were
+  recovered from the session transcripts (subagents/*.md). About 60 candidate findings in total.
+- Usage: model "auto" via Fireworks, 750 calls, input 1,573,199 tokens, cache reads 19,463,154,
+  output 164,039, cost 0.0 reported (the custom profile carries no prices; Fireworks-side billing is
+  separate from JetBrains credits, which stayed untouched). No Anthropic models.
+- Outcome: every finding triaged by the conductor with code reads and read-only DuckDB verification;
+  dispositions in docs/review-triage.md. Verified defects scheduled as tasks 7-11 (task 7 also fixes the
+  live empty-default-heat gating bug the conductor found in the browser). Claims contradicted by the
+  data were dismissed with evidence (0 duplicate kills, 0 empty player ids, 0 multi-patch series,
+  0 zero-round processed series). Replay-hardening items with no observed effect stay documented
+  limitations (a semantic change would force a 50-minute re-ingest for zero row delta).
+
 ## 2026-12-16 03:16 UTC: Task 6, Op Profiler + Report + Counter + Self-scout + E2E (gemini-4-neon)
 
 - Session: session-261216-031606-c920. Duration 782 s. Same pinned flags.

@@ -2,12 +2,19 @@
 
 Newest first. Only things that need you. Nothing is blocking right now.
 
-## 1. Deploy `web/` when it is ready (not yet)
+## 1. Optional: top up JetBrains AI credits to put Junie back on the keyboard
 
-When the app is built I will write `docs/deploy.md` with the exact build command and output directory; your local
-session deploys to Vercel and sends me the URL. Nothing to do yet.
+The 10-credit AI allowance ran out after all six feature milestones ($13.12 metered). The pre-authorized
+fallback (Fireworks Nexus) reviews code but produced zero edits in two scoped implementation runs, so the
+conductor now implements the review fixes directly. If you want Junie building again, add AI credits to the
+JetBrains account; otherwise no action needed, the work continues without it.
 
-## 2. GRID license: turn off input retention/training in the tools only you control
+## 2. Deploy `web/` when it is ready (not yet)
+
+`docs/deploy.md` is written: build command, output directory, static-host settings, one note about `.gz`
+files. Your local session deploys and sends me the URL. Wait until I say the final data + docs are pushed.
+
+## 3. GRID license: turn off input retention/training in the tools only you control
 
 The data license requires opting out of training on or retaining inputs wherever a toggle exists. Done on the VM:
 Air CLI consent completed with optional analytics OFF, JetBrains IDE data sharing set to "Don't Send", Junie runs

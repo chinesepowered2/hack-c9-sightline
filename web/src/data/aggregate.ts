@@ -49,6 +49,12 @@ export interface LowSampleSummary {
   readonly nMatches: number;
 }
 
+export interface ChipAbility {
+  readonly ability: string;
+  readonly nRounds: number;
+  readonly nMatches: number;
+}
+
 export interface AggregationResult {
   readonly cells: readonly AggregatedCell[];
   readonly maxWeight: number;
@@ -56,8 +62,9 @@ export interface AggregationResult {
   readonly totalCasts: number;
   readonly matchingGroupCount: number;
   readonly includedGroupCount: number;
-  readonly excludedLowSampleGroupCount: number;
+  readonly excludedLowSampleAbilityCount: number;
   readonly lowSampleSummaries: readonly LowSampleSummary[];
+  readonly chipAbility: ChipAbility | null;
   readonly denomRounds: number;
   readonly contributingRounds: number;
   readonly nMatches: number;
@@ -163,12 +170,13 @@ export function computeDenominator(
 export function aggregateCube(bundle: TeamMapBundle, filters: AggregationFilters): AggregationResult {
   const includedGroupIds = new Set<number>();
   const lowSampleMap = new Map<string, LowSampleSummary>();
+  const gatedAbilities = new Set<string>();
+  const includedAbilities = new Map<string, ChipAbility>();
   const patchSet = new Set<string>();
   const eventSet = new Set<string>();
 
   let matchingGroupCount = 0;
   let includedGroupCount = 0;
-  let excludedLowSampleGroupCount = 0;
   let contributingRounds = 0;
   let maxMatches = 0;
   let firstDate = '';
@@ -179,26 +187,40 @@ export function aggregateCube(bundle: TeamMapBundle, filters: AggregationFilters
       continue;
     }
     matchingGroupCount += 1;
-    const groupLowSample = group.n_rounds < filters.minSample;
 
-    if (groupLowSample) {
-      const lsKey = `${group.side}|${group.player}|${group.agent}|${group.ability}`;
+    const abilityKey = `${group.ability}|${group.side}|${group.layer}`;
+    const margin = bundle.ability_margins[abilityKey];
+    const abilityRounds = margin !== undefined ? margin.n_rounds : group.n_rounds;
+    const abilityMatches = margin !== undefined ? margin.n_matches : group.n_matches;
+    const abilityLowSample = abilityRounds < filters.minSample;
+
+    if (abilityLowSample) {
+      const lsKey = `${group.side}|${group.ability}`;
       const existing = lowSampleMap.get(lsKey);
-      if (existing === undefined || group.n_rounds > existing.nRounds) {
+      if (existing === undefined || abilityRounds > existing.nRounds) {
         lowSampleMap.set(lsKey, {
           key: lsKey,
-          player: group.player,
-          agent: group.agent,
+          player: '',
+          agent: '',
           ability: group.ability,
           side: group.side,
-          nRounds: Math.max(existing?.nRounds ?? 0, group.n_rounds),
-          nMatches: Math.max(existing?.nMatches ?? 0, group.n_matches),
+          nRounds: Math.max(existing?.nRounds ?? 0, abilityRounds),
+          nMatches: Math.max(existing?.nMatches ?? 0, abilityMatches),
         });
       }
       if (!filters.includeLowSample) {
-        excludedLowSampleGroupCount += 1;
+        gatedAbilities.add(lsKey);
         continue;
       }
+    }
+
+    const prevChip = includedAbilities.get(group.ability);
+    if (prevChip === undefined || abilityRounds > prevChip.nRounds) {
+      includedAbilities.set(group.ability, {
+        ability: group.ability,
+        nRounds: abilityRounds,
+        nMatches: abilityMatches,
+      });
     }
 
     includedGroupIds.add(group.group_id);
@@ -273,8 +295,19 @@ export function aggregateCube(bundle: TeamMapBundle, filters: AggregationFilters
     (a, b) => b.nRounds - a.nRounds || a.ability.localeCompare(b.ability),
   );
 
-  const effectiveSample = denomRounds > 0 ? denomRounds : contributingRounds;
-  const isLowSample = effectiveSample < filters.minSample || (includedGroupCount > 0 && contributingRounds < filters.minSample);
+  let chipAbility: ChipAbility | null = null;
+  for (const chip of includedAbilities.values()) {
+    if (
+      chipAbility === null ||
+      chip.nRounds > chipAbility.nRounds ||
+      (chip.nRounds === chipAbility.nRounds && chip.ability < chipAbility.ability)
+    ) {
+      chipAbility = chip;
+    }
+  }
+
+  const effectiveSample = chipAbility !== null ? chipAbility.nRounds : 0;
+  const isLowSample = effectiveSample < filters.minSample;
 
   return {
     cells,
@@ -283,8 +316,9 @@ export function aggregateCube(bundle: TeamMapBundle, filters: AggregationFilters
     totalCasts,
     matchingGroupCount,
     includedGroupCount,
-    excludedLowSampleGroupCount,
+    excludedLowSampleAbilityCount: gatedAbilities.size,
     lowSampleSummaries,
+    chipAbility,
     denomRounds,
     contributingRounds,
     nMatches,

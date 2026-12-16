@@ -2,6 +2,25 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 7: review triage, gating fix, honest evidence, gzip export (conductor)
+
+- Consolidated Junie review (Nexus) over milestones 1-6 produced ~60 findings from four specialist
+  subagents; every one triaged in docs/review-triage.md with code/data evidence. Verified defects are
+  scheduled as tasks 7-11; claims contradicted by DuckDB queries were dismissed with the query results.
+- Fixed the live default-view bug: low-sample gating moved from micro cube groups to ability-side level
+  (ability_margins computed at build). Default FlyQuest Red Lotus defense now renders real heat;
+  chip reads "Shear n = 28/87 rounds, 3 matches". Tooltips say casts, not round shares; empty filtered
+  results are honestly low-sample; the include button counts gated abilities.
+- Export gzipped (level 9, mtime 0), manifest.json plain with compression flag; loader decompresses in
+  the browser and tolerates pre-decoding hosts. 140 MB pruned export became 7.0 MB UNPRUNED, restoring
+  patch and event filter dimensions. Policy test decompresses transparently, all prior assertions kept,
+  new manifest/margins checks added.
+- Nexus fallback proved unable to implement (two runs, 650 steps, zero edits); conductor implements the
+  remaining triage fixes directly. Junie's six feature milestones stand; disclosed in junie-log and
+  needs-user.
+- Verified: pytest 42/42, ruff + mypy clean, tsc clean, vitest 29/29, Playwright pass with new
+  non-empty-default-heat assertions, policy PASS on the real export, browser screenshot.
+
 ## 2026-12-16 Milestone 4: aggregate build, static export, policy enforcement (Junie task 4)
 
 - build/export CLI implemented: 48x48 utility cubes per team-map (fitted v0 from validation flows into
@@ -63,7 +82,8 @@ Decisions, problems, what was verified. Newest first.
 - Sampled reversal audit: zero "!" events in the two sampled series (2972883, 2855006); game rollback still
   drops pending casts and damage rows (tested).
 - Qodana CI green on the pipeline code (run 49691329083), on milestone 2 (run 49693961954), milestone 3
-  (run 49704268603), milestone 4 (run 49706881502) and milestone 5 (run 49708510134).
+  (run 49704268603), milestone 4 (run 49706881502), milestone 5 (run 49708510134) and milestone 6
+  (run 49710598466).
 
 ## 2026-12-16 Milestone 1: pipeline foundation (Junie task 1, gemini-4-neon)
 
