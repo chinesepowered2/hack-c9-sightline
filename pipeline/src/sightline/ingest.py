@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from sightline import CODE_VERSION
@@ -20,16 +20,18 @@ from sightline.meta import (
     load_val_series,
     select_series,
 )
+from sightline.movement import MoveTickRecord, OpStretchRecord, load_supplement_data
 from sightline.reader import stream_envelopes
 from sightline.replay import (
     DamageEventRecord,
+    KillRecord,
     PlayerRoundRecord,
     RoundRecord,
     TeamEconomyRecord,
     UtilityCastRecord,
     replay_envelopes,
 )
-from sightline.utility import is_low_rate_series, load_supplement_casts
+from sightline.utility import is_low_rate_series
 
 LOGGER = logging.getLogger("sightline.ingest")
 
@@ -45,6 +47,9 @@ class SeriesIngestOutput:
     player_rounds: list[PlayerRoundRecord]
     utility_casts: list[UtilityCastRecord]
     damage_events: list[DamageEventRecord]
+    kills: list[KillRecord]
+    move_ticks: list[MoveTickRecord]
+    op_stretches: list[OpStretchRecord]
 
 
 @dataclass(frozen=True)
@@ -62,7 +67,7 @@ def _process_series_worker(
     games_meta: list[GameMeta],
     series_rosters: dict[tuple[str, str], dict[str, RosterEntry]],
 ) -> SeriesIngestOutput:
-    supplement_casts = load_supplement_casts(series_meta.supplement_path)
+    supplement_casts, supplement_frames = load_supplement_data(series_meta.supplement_path)
     low_rate = is_low_rate_series(series_meta.event, series_meta.scheduled_start)
     envelopes = stream_envelopes(series_meta.feed_path)
     result = replay_envelopes(
@@ -71,15 +76,36 @@ def _process_series_worker(
         rosters=series_rosters,
         supplement_casts=supplement_casts,
         series_low_rate=low_rate,
+        supplement_frames=supplement_frames,
     )
+    enriched_games: list[GameMeta] = []
+    for g in games_meta:
+        gmap = result.game_maps.get(g.game_id)
+        if gmap is not None:
+            enriched_games.append(
+                replace(
+                    g,
+                    grid_map_name=gmap.map_name or g.map_name,
+                    map_min_x=gmap.min_x,
+                    map_max_x=gmap.max_x,
+                    map_min_y=gmap.min_y,
+                    map_max_y=gmap.max_y,
+                )
+            )
+        else:
+            enriched_games.append(g)
+
     return SeriesIngestOutput(
         series_meta=series_meta,
-        games_meta=games_meta,
+        games_meta=enriched_games,
         rounds=result.rounds,
         team_economy=result.team_economy,
         player_rounds=result.player_rounds,
         utility_casts=result.utility_casts,
         damage_events=result.damage_events,
+        kills=result.kills,
+        move_ticks=result.move_ticks,
+        op_stretches=result.op_stretches,
     )
 
 
@@ -146,6 +172,9 @@ def run_ingest(
                     code_version=code_version,
                     utility_casts=output.utility_casts,
                     damage_events=output.damage_events,
+                    kills=output.kills,
+                    move_ticks=output.move_ticks,
+                    op_stretches=output.op_stretches,
                 )
                 ingested_series += 1
                 ingested_rounds += len(output.rounds)
@@ -181,6 +210,9 @@ def run_ingest(
                         code_version=code_version,
                         utility_casts=output.utility_casts,
                         damage_events=output.damage_events,
+                        kills=output.kills,
+                        move_ticks=output.move_ticks,
+                        op_stretches=output.op_stretches,
                     )
                     ingested_series += 1
                     ingested_rounds += len(output.rounds)

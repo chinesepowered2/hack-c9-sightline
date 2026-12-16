@@ -49,6 +49,11 @@ class GameMeta:
     team2_score: int
     session: int
     session_valid: bool
+    grid_map_name: str | None = None
+    map_min_x: float | None = None
+    map_max_x: float | None = None
+    map_min_y: float | None = None
+    map_max_y: float | None = None
 
 
 @dataclass(frozen=True)

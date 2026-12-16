@@ -2,6 +2,26 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 3: movement ticks, kills, Operator possession (Junie task 3)
+
+- Junie added map metadata capture (13 maps incl. corrode and summit from 2026 pools, bounds on all 471
+  games), kills with weapon attribution and both positions, 1 s movement ticks, and Operator stretches from
+  REAL inventory state (GRID full-state checkpoints expose inventory.items; no purchase events exist in
+  these feeds, so possession is the metric, documented). Extended the v0 fit grid to 4000; fits settle
+  inside it now (snake-bite 3400, holdout median 7.6 m). Conductor re-ran 33 tests + ruff + mypy clean.
+- Full re-ingest on CODE_VERSION 0.3.0: 193 series, 9,862 rounds (unchanged), 3,988,616 move ticks (66%
+  low-rate, matching the 2025-heavy corpus), 121,652 Operator ticks, 36,533 op stretches, 2,119 of the 2,121
+  Operator kills land inside stretches, 1,814 died holding; 68,800 kills, all with positions, 96% with
+  weapon. DuckDB 345 MB, stays untracked. Runtime 50 min (tick sampling is the cost; CODE_VERSION stable
+  from here unless derived rows change again).
+- Known limitation to handle at build: stretches are runs of CONSECUTIVE covered ticks; sparse feed
+  coverage fragments long holds (mean continuous run 3.3 s, tick coverage median ~32 s per player-round).
+  Task 4 merges same-player same-round stretches with gaps <= 3 s before window/hold-time stats.
+- Cost $2.07 (gemini-4-neon $2.048 + helpers), cumulative $5.24. IDE MCP get_file_problems used, 0 errors.
+- Wrote docs/methodology.md draft covering data/economy/estimator/validation/movement/kills with the real
+  measured numbers; verified every claim against code or DB (caught and fixed two doc errors myself:
+  OT pistol rule and a guessed games count).
+
 ## 2026-12-16 Milestone 2: utility casts, landing estimator, evidence validation (Junie task 2)
 
 - Junie implemented supplement streaming with GRID quality rules, an ability parameter table (families
@@ -22,7 +42,7 @@ Decisions, problems, what was verified. Newest first.
 - Fit v0 hits the grid ceiling (2600) for most arc abilities: extend the search grid to 4000 in task 3.
 - Sampled reversal audit: zero "!" events in the two sampled series (2972883, 2855006); game rollback still
   drops pending casts and damage rows (tested).
-- Qodana CI green on the pipeline code (run 49691329083).
+- Qodana CI green on the pipeline code (run 49691329083) and on milestone 2 (run 49693961954).
 
 ## 2026-12-16 Milestone 1: pipeline foundation (Junie task 1, gemini-4-neon)
 

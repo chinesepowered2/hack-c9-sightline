@@ -3,19 +3,31 @@
 from __future__ import annotations
 
 import copy
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from datetime import datetime
+from typing import Any, TypeGuard
 
 from sightline.ability_params import ABILITY_PARAMS, AbilityFamily
 from sightline.economy import RoundType, classify_round_type
 from sightline.estimator import MapBounds, estimate_landing
 from sightline.meta import RosterEntry
+from sightline.movement import (
+    KillEventSummary,
+    MovementSample,
+    MoveTickRecord,
+    OpStretchRecord,
+    SupplementMovementFrame,
+    derive_op_stretches,
+    sample_movement_ticks,
+)
 from sightline.utility import (
     LOW_RATE_FRAME_GAP_MS,
     RoundPhase,
     SupplementCast,
     compute_round_timing,
+    parse_iso_timestamp,
 )
 
 
@@ -121,6 +133,39 @@ class PlayerRoundRecord:
 
 
 @dataclass(frozen=True)
+class GameMapMeta:
+    """Map name and coordinate bounds captured from GRID game.map."""
+
+    game_id: str
+    map_name: str | None
+    min_x: float | None
+    max_x: float | None
+    min_y: float | None
+    max_y: float | None
+
+
+@dataclass(frozen=True)
+class KillRecord:
+    """Derived player-killed-player row for the DuckDB kills table."""
+
+    series_id: str
+    game_id: str
+    round_number: int | None
+    occurred_at: str | None
+    t_round_seconds: float | None
+    killer_id: str
+    killer_team_id: str | None
+    victim_id: str
+    victim_team_id: str | None
+    weapon: str | None
+    killer_x: float | None
+    killer_y: float | None
+    victim_x: float | None
+    victim_y: float | None
+    phase: RoundPhase
+
+
+@dataclass(frozen=True)
 class PurchaseEvent:
     """Active (non-reversed) item purchase tracked during replay."""
 
@@ -144,6 +189,10 @@ class SessionReplay:
     rolled_back_games: set[str]
     utility_casts: list[UtilityCastRecord] = field(default_factory=list)
     damage_events: list[DamageEventRecord] = field(default_factory=list)
+    game_maps: dict[str, GameMapMeta] = field(default_factory=dict)
+    kills: list[KillRecord] = field(default_factory=list)
+    move_ticks: list[MoveTickRecord] = field(default_factory=list)
+    op_stretches: list[OpStretchRecord] = field(default_factory=list)
 
 
 @dataclass
@@ -158,6 +207,10 @@ class ReplayResult:
     player_rounds: list[PlayerRoundRecord]
     utility_casts: list[UtilityCastRecord] = field(default_factory=list)
     damage_events: list[DamageEventRecord] = field(default_factory=list)
+    game_maps: dict[str, GameMapMeta] = field(default_factory=dict)
+    kills: list[KillRecord] = field(default_factory=list)
+    move_ticks: list[MoveTickRecord] = field(default_factory=list)
+    op_stretches: list[OpStretchRecord] = field(default_factory=list)
 
 
 def _is_id_dict_list(items: list[Any]) -> bool:
@@ -232,6 +285,22 @@ class _PendingUtilityCast:
     map_bounds: MapBounds | None
 
 
+@dataclass(frozen=True)
+class _PendingKill:
+    game_id: str
+    round_number: int | None
+    occurred_at: str | None
+    killer_id: str
+    killer_team_id: str | None
+    victim_id: str
+    victim_team_id: str | None
+    weapon: str | None
+    killer_x: float | None
+    killer_y: float | None
+    victim_x: float | None
+    victim_y: float | None
+
+
 def _as_int(value: Any, default: int = 0) -> int:
     if isinstance(value, bool):
         return int(value)
@@ -259,31 +328,95 @@ def _extract_clock_seconds(game: dict[str, Any]) -> int | None:
     return None
 
 
-def _extract_map_bounds(game: dict[str, Any]) -> MapBounds | None:
+def _is_num(value: Any) -> TypeGuard[int | float]:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def extract_game_map_meta(game: dict[str, Any]) -> GameMapMeta | None:
+    """Extract map name and 2D bounds from a GRID game state object.
+
+    Real GRID VALORANT shape:
+    game["map"] = {"id": str, "name": "haven",
+                   "bounds": {"min": {"x": float, "y": float}, "max": {"x": float, "y": float}}}
+    Also supports a list of corner dicts [{"x": ..., "y": ...}, ...] if ever present.
+    """
+    raw_gid = game.get("id")
+    game_id = str(raw_gid) if raw_gid is not None else ""
     map_obj = game.get("map")
     if not isinstance(map_obj, dict):
         return None
+    raw_name = map_obj.get("name")
+    map_name = str(raw_name) if isinstance(raw_name, str) and raw_name else None
+
+    min_x: float | None = None
+    max_x: float | None = None
+    min_y: float | None = None
+    max_y: float | None = None
     bounds = map_obj.get("bounds")
-    if not isinstance(bounds, dict):
+    if isinstance(bounds, dict):
+        bmin = bounds.get("min")
+        bmax = bounds.get("max")
+        if isinstance(bmin, dict) and isinstance(bmax, dict):
+            bx0, by0 = bmin.get("x"), bmin.get("y")
+            bx1, by1 = bmax.get("x"), bmax.get("y")
+            if _is_num(bx0) and _is_num(by0) and _is_num(bx1) and _is_num(by1):
+                min_x = float(bx0)
+                min_y = float(by0)
+                max_x = float(bx1)
+                max_y = float(by1)
+    elif isinstance(bounds, list) and bounds:
+        xs = [float(pt["x"]) for pt in bounds if isinstance(pt, dict) and _is_num(pt.get("x"))]
+        ys = [float(pt["y"]) for pt in bounds if isinstance(pt, dict) and _is_num(pt.get("y"))]
+        if xs and ys:
+            min_x, max_x = min(xs), max(xs)
+            min_y, max_y = min(ys), max(ys)
+
+    if map_name is None and min_x is None:
         return None
-    bmin = bounds.get("min")
-    bmax = bounds.get("max")
-    if not isinstance(bmin, dict) or not isinstance(bmax, dict):
-        return None
-    min_x, min_y = bmin.get("x"), bmin.get("y")
-    max_x, max_y = bmax.get("x"), bmax.get("y")
+    return GameMapMeta(
+        game_id=game_id,
+        map_name=map_name,
+        min_x=min_x,
+        max_x=max_x,
+        min_y=min_y,
+        max_y=max_y,
+    )
+
+
+def _extract_map_bounds(game: dict[str, Any]) -> MapBounds | None:
+    meta = extract_game_map_meta(game)
     if (
-        isinstance(min_x, (int, float))
-        and isinstance(min_y, (int, float))
-        and isinstance(max_x, (int, float))
-        and isinstance(max_y, (int, float))
+        meta is not None
+        and meta.min_x is not None
+        and meta.min_y is not None
+        and meta.max_x is not None
+        and meta.max_y is not None
     ):
         return MapBounds(
-            min_x=float(min_x),
-            min_y=float(min_y),
-            max_x=float(max_x),
-            max_y=float(max_y),
+            min_x=meta.min_x,
+            min_y=meta.min_y,
+            max_x=meta.max_x,
+            max_y=meta.max_y,
         )
+    return None
+
+
+def _extract_kill_weapon(actor: dict[str, Any]) -> str | None:
+    state_delta = actor.get("stateDelta")
+    if not isinstance(state_delta, dict):
+        return None
+    for scope_key in ("round", "game", "series"):
+        scope_obj = state_delta.get(scope_key)
+        if not isinstance(scope_obj, dict):
+            continue
+        wk = scope_obj.get("weaponKills")
+        if isinstance(wk, dict) and wk:
+            for weapon_id, count in wk.items():
+                if isinstance(weapon_id, str) and weapon_id and _as_int(count, 0) > 0:
+                    return weapon_id
+            for weapon_id in wk:
+                if isinstance(weapon_id, str) and weapon_id:
+                    return weapon_id
     return None
 
 
@@ -524,11 +657,13 @@ class _SessionAccumulator:
         rosters: dict[tuple[str, str], dict[str, RosterEntry]] | None,
         supplement_casts: dict[str, SupplementCast] | None = None,
         series_low_rate: bool = False,
+        supplement_frames: list[SupplementMovementFrame] | None = None,
     ) -> None:
         self.series_id = series_id
         self.session_number = session_number
         self.rosters = rosters or {}
         self.supplement_casts = supplement_casts or {}
+        self.supplement_frames = supplement_frames or []
         self.series_low_rate = series_low_rate
         self.state: dict[str, Any] = {}
         self.rounds: dict[tuple[str, int], _RoundDraft] = {}
@@ -537,6 +672,13 @@ class _SessionAccumulator:
         self.purchases: list[PurchaseEvent] = []
         self.pending_utility_casts: list[_PendingUtilityCast] = []
         self.damage_events: list[DamageEventRecord] = []
+        self.game_maps: dict[str, GameMapMeta] = {}
+        self.pending_kills: list[_PendingKill] = []
+        self.grid_pos_samples: dict[tuple[str, int, str], list[tuple[datetime, float, float]]] = {}
+        self.op_inv_timeline: dict[tuple[str, int, str], list[tuple[datetime, bool]]] = {}
+        self.player_context_cache: dict[
+            tuple[str, int, str], tuple[str | None, str | None, str | None]
+        ] = {}
         self.seen_events: int = 0
 
     def apply_event(self, occurred_at: str | None, event: dict[str, Any]) -> None:
@@ -570,6 +712,8 @@ class _SessionAccumulator:
         if game_id in self.rolled_back_games:
             return
 
+        self._capture_game_map_meta(game, game_id)
+
         if event_type == "game-started-round":
             self._handle_round_start(game, event, occurred_at)
         elif event_type == "round-ended-freezetime":
@@ -584,6 +728,98 @@ class _SessionAccumulator:
             self._handle_player_used_ability(game, event, occurred_at)
         elif event_type == "player-damaged-player":
             self._handle_player_damaged_player(game_id, event, occurred_at)
+        elif event_type == "player-killed-player":
+            self._handle_player_killed_player(game, game_id, event, occurred_at)
+        elif event_type == "player-!killed-player":
+            self._handle_undo_player_killed_player(game_id, event)
+
+        round_num = self.current_round_by_game.get(game_id)
+        if round_num is not None and occurred_at is not None:
+            self._capture_round_positions_and_inventory(game, game_id, round_num, occurred_at)
+
+    def _capture_game_map_meta(self, game: dict[str, Any], game_id: str) -> None:
+        meta = extract_game_map_meta(game)
+        if meta is None:
+            return
+        existing = self.game_maps.get(game_id)
+        if existing is None:
+            self.game_maps[game_id] = meta
+            return
+        self.game_maps[game_id] = GameMapMeta(
+            game_id=game_id,
+            map_name=meta.map_name or existing.map_name,
+            min_x=meta.min_x if meta.min_x is not None else existing.min_x,
+            max_x=meta.max_x if meta.max_x is not None else existing.max_x,
+            min_y=meta.min_y if meta.min_y is not None else existing.min_y,
+            max_y=meta.max_y if meta.max_y is not None else existing.max_y,
+        )
+
+    def _capture_round_positions_and_inventory(
+        self,
+        game: dict[str, Any],
+        game_id: str,
+        round_number: int,
+        occurred_at: str,
+    ) -> None:
+        dt = parse_iso_timestamp(occurred_at)
+        if dt is None:
+            return
+        teams = game.get("teams")
+        if not isinstance(teams, list):
+            return
+        draft = self.rounds.get((game_id, round_number))
+        for team in teams:
+            if not isinstance(team, dict):
+                continue
+            tid = str(team["id"]) if team.get("id") is not None else None
+            team_side = team.get("side")
+            side_str = team_side if isinstance(team_side, str) and team_side else None
+            if side_str is None and draft is not None and tid is not None:
+                side_str = draft.team_sides.get(tid)
+            players = team.get("players")
+            if not isinstance(players, list):
+                continue
+            for player in players:
+                if not isinstance(player, dict) or player.get("id") is None:
+                    continue
+                pid = str(player["id"])
+                key = (game_id, round_number, pid)
+                if key not in self.player_context_cache:
+                    char_id: str | None = None
+                    char_obj = player.get("character")
+                    if isinstance(char_obj, dict) and char_obj.get("id") is not None:
+                        char_id = str(char_obj["id"])
+                    if tid is None or side_str is None or char_id is None:
+                        ltid, lside, lchar = self._lookup_player_context(game, game_id, pid, None)
+                        self.player_context_cache[key] = (
+                            tid or ltid,
+                            side_str or lside,
+                            char_id or lchar,
+                        )
+                    else:
+                        self.player_context_cache[key] = (tid, side_str, char_id)
+
+                inv = player.get("inventory")
+                if isinstance(inv, dict):
+                    items = inv.get("items")
+                    if isinstance(items, list):
+                        has_op = any(
+                            isinstance(it, dict) and str(it.get("id", "")).lower() == "operator"
+                            for it in items
+                        )
+                        timeline = self.op_inv_timeline.setdefault(key, [])
+                        if not timeline or timeline[-1][1] != has_op:
+                            timeline.append((dt, has_op))
+
+                alive_raw = player.get("alive")
+                alive = True if alive_raw is None else bool(alive_raw)
+                if not alive:
+                    continue
+                pos = player.get("position")
+                if isinstance(pos, dict) and _is_num(pos.get("x")) and _is_num(pos.get("y")):
+                    samples = self.grid_pos_samples.setdefault(key, [])
+                    if not samples or samples[-1][0] != dt:
+                        samples.append((dt, float(pos["x"]), float(pos["y"])))
 
     def _handle_rollback_game(self, event: dict[str, Any]) -> None:
         target = event.get("target")
@@ -605,6 +841,17 @@ class _SessionAccumulator:
             c for c in self.pending_utility_casts if c.game_id != game_id
         ]
         self.damage_events = [d for d in self.damage_events if d.game_id != game_id]
+        self.game_maps.pop(game_id, None)
+        self.pending_kills = [k for k in self.pending_kills if k.game_id != game_id]
+        self.grid_pos_samples = {
+            k: v for k, v in self.grid_pos_samples.items() if k[0] != game_id
+        }
+        self.op_inv_timeline = {
+            k: v for k, v in self.op_inv_timeline.items() if k[0] != game_id
+        }
+        self.player_context_cache = {
+            k: v for k, v in self.player_context_cache.items() if k[0] != game_id
+        }
 
     def _handle_purchase(self, event: dict[str, Any]) -> None:
         actor = event.get("actor")
@@ -841,6 +1088,72 @@ class _SessionAccumulator:
                 )
             )
 
+    def _handle_player_killed_player(
+        self,
+        game: dict[str, Any],
+        game_id: str,
+        event: dict[str, Any],
+        occurred_at: str | None,
+    ) -> None:
+        actor = event.get("actor")
+        target = event.get("target")
+        if not isinstance(actor, dict) or actor.get("id") is None:
+            return
+        if not isinstance(target, dict) or target.get("id") is None:
+            return
+
+        round_number = self.current_round_by_game.get(game_id)
+        killer_id = str(actor["id"])
+        victim_id = str(target["id"])
+        killer_team_id, _, _ = self._lookup_player_context(game, game_id, killer_id, actor)
+        victim_team_id, _, _ = self._lookup_player_context(game, game_id, victim_id, target)
+        weapon = _extract_kill_weapon(actor)
+        killer_x, killer_y = _extract_player_position_2d(actor)
+        victim_x, victim_y = _extract_player_position_2d(target)
+
+        self.pending_kills.append(
+            _PendingKill(
+                game_id=game_id,
+                round_number=round_number,
+                occurred_at=occurred_at,
+                killer_id=killer_id,
+                killer_team_id=killer_team_id,
+                victim_id=victim_id,
+                victim_team_id=victim_team_id,
+                weapon=weapon,
+                killer_x=killer_x,
+                killer_y=killer_y,
+                victim_x=victim_x,
+                victim_y=victim_y,
+            )
+        )
+
+    def _handle_undo_player_killed_player(
+        self,
+        game_id: str,
+        event: dict[str, Any],
+    ) -> None:
+        actor = event.get("actor")
+        target = event.get("target")
+        if not isinstance(actor, dict) or actor.get("id") is None:
+            return
+        if not isinstance(target, dict) or target.get("id") is None:
+            return
+
+        round_number = self.current_round_by_game.get(game_id)
+        killer_id = str(actor["id"])
+        victim_id = str(target["id"])
+        for idx in range(len(self.pending_kills) - 1, -1, -1):
+            pending = self.pending_kills[idx]
+            if (
+                pending.game_id == game_id
+                and pending.round_number == round_number
+                and pending.killer_id == killer_id
+                and pending.victim_id == victim_id
+            ):
+                self.pending_kills.pop(idx)
+                return
+
     def _handle_bomb_plant(self, game_id: str, occurred_at: str | None) -> None:
         round_number = self.current_round_by_game.get(game_id)
         if round_number is None:
@@ -1021,6 +1334,61 @@ class _SessionAccumulator:
             d for d in self.damage_events if d.game_id not in self.rolled_back_games
         ]
 
+        kills_out: list[KillRecord] = []
+        for pk in self.pending_kills:
+            if pk.game_id in self.rolled_back_games:
+                continue
+            kill_draft: _RoundDraft | None = (
+                self.rounds.get((pk.game_id, pk.round_number))
+                if pk.round_number is not None
+                else None
+            )
+            kt_round, k_phase = compute_round_timing(
+                occurred_at=pk.occurred_at,
+                freezetime_ended_at=(
+                    kill_draft.freezetime_ended_at if kill_draft is not None else None
+                ),
+                bomb_planted_at=kill_draft.bomb_planted_at if kill_draft is not None else None,
+            )
+            kills_out.append(
+                KillRecord(
+                    series_id=self.series_id,
+                    game_id=pk.game_id,
+                    round_number=pk.round_number,
+                    occurred_at=pk.occurred_at,
+                    t_round_seconds=kt_round,
+                    killer_id=pk.killer_id,
+                    killer_team_id=pk.killer_team_id,
+                    victim_id=pk.victim_id,
+                    victim_team_id=pk.victim_team_id,
+                    weapon=pk.weapon,
+                    killer_x=pk.killer_x,
+                    killer_y=pk.killer_y,
+                    victim_x=pk.victim_x,
+                    victim_y=pk.victim_y,
+                    phase=k_phase,
+                )
+            )
+
+        move_ticks_out = self._build_move_ticks(kills_out)
+        kill_summaries = [
+            KillEventSummary(
+                game_id=k.game_id,
+                round_number=k.round_number,
+                t_round_seconds=k.t_round_seconds,
+                killer_id=k.killer_id,
+                victim_id=k.victim_id,
+                weapon=k.weapon,
+            )
+            for k in kills_out
+        ]
+        op_stretches_out = derive_op_stretches(move_ticks_out, kill_summaries)
+        game_maps_out = {
+            gid: meta
+            for gid, meta in self.game_maps.items()
+            if gid not in self.rolled_back_games
+        }
+
         return SessionReplay(
             session_number=self.session_number,
             valid=valid,
@@ -1032,7 +1400,174 @@ class _SessionAccumulator:
             rolled_back_games=set(self.rolled_back_games),
             utility_casts=utility_casts_out,
             damage_events=damage_events_out,
+            game_maps=game_maps_out,
+            kills=kills_out,
+            move_ticks=move_ticks_out,
+            op_stretches=op_stretches_out,
         )
+
+    def _build_move_ticks(self, kills_out: list[KillRecord]) -> list[MoveTickRecord]:
+        supp_by_game: dict[str, list[SupplementMovementFrame]] = {}
+        for frame in self.supplement_frames:
+            if frame.game_id not in self.rolled_back_games:
+                supp_by_game.setdefault(frame.game_id, []).append(frame)
+
+        op_purchases: set[tuple[str | None, int | None, str]] = {
+            (p.game_id, p.round_number, p.player_id)
+            for p in self.purchases
+            if p.item_id.lower() == "operator"
+        }
+
+        op_kill_times: dict[tuple[str, int, str], list[float]] = {}
+        death_times: dict[tuple[str, int, str], float] = {}
+        for k in kills_out:
+            if k.round_number is None or k.t_round_seconds is None:
+                continue
+            if k.weapon is not None and k.weapon.lower() == "operator":
+                op_kill_times.setdefault((k.game_id, k.round_number, k.killer_id), []).append(
+                    k.t_round_seconds
+                )
+            dkey = (k.game_id, k.round_number, k.victim_id)
+            prev_death = death_times.get(dkey)
+            if prev_death is None or k.t_round_seconds < prev_death:
+                death_times[dkey] = k.t_round_seconds
+
+        grid_players_by_round: dict[tuple[str, int], set[str]] = {}
+        for gid, rnum, pid in self.grid_pos_samples:
+            grid_players_by_round.setdefault((gid, rnum), set()).add(pid)
+
+        ticks_out: list[MoveTickRecord] = []
+        for (gid, rnum), draft in sorted(self.rounds.items()):
+            if gid in self.rolled_back_games:
+                continue
+            t_freeze = parse_iso_timestamp(draft.freezetime_ended_at)
+            if t_freeze is None:
+                continue
+            round_start_dt = parse_iso_timestamp(draft.started_at)
+            round_end_dt = parse_iso_timestamp(draft.ended_at)
+            plant_dt = parse_iso_timestamp(draft.bomb_planted_at)
+            plant_t = (plant_dt - t_freeze).total_seconds() if plant_dt is not None else None
+            max_t = (
+                math.ceil((round_end_dt - t_freeze).total_seconds())
+                if round_end_dt is not None
+                else None
+            )
+
+            supp_by_player: dict[str, list[SupplementMovementFrame]] = {}
+            for frame in supp_by_game.get(gid, ()):
+                if round_start_dt is not None and frame.occurred_at < round_start_dt:
+                    continue
+                if round_end_dt is not None and frame.occurred_at > round_end_dt:
+                    continue
+                supp_by_player.setdefault(frame.player_id, []).append(frame)
+
+            player_ids = sorted(
+                grid_players_by_round.get((gid, rnum), set()) | set(supp_by_player.keys())
+            )
+            roster_map = self.rosters.get((self.series_id, gid))
+
+            for pid in player_ids:
+                pkey = (gid, rnum, pid)
+                samples: list[MovementSample] = []
+                for dt, gx, gy in self.grid_pos_samples.get(pkey, ()):
+                    samples.append(
+                        MovementSample(
+                            t_round_seconds=(dt - t_freeze).total_seconds(),
+                            x=gx,
+                            y=gy,
+                            from_supplement=False,
+                        )
+                    )
+
+                p_supp_frames = supp_by_player.get(pid, [])
+                supp_low_rate = False
+                for sf in p_supp_frames:
+                    if sf.frame_gap_ms is not None and sf.frame_gap_ms >= LOW_RATE_FRAME_GAP_MS:
+                        supp_low_rate = True
+                    samples.append(
+                        MovementSample(
+                            t_round_seconds=(sf.occurred_at - t_freeze).total_seconds(),
+                            x=sf.x,
+                            y=sf.y,
+                            z=sf.z,
+                            view_x=sf.view_x,
+                            view_y=sf.view_y,
+                            speed_cm_s=sf.speed_cm_s,
+                            from_supplement=True,
+                        )
+                    )
+                if not samples:
+                    continue
+
+                ctx = self.player_context_cache.get(pkey)
+                team_id = ctx[0] if ctx is not None else None
+                side = ctx[1] if ctx is not None else None
+                character_id = ctx[2] if ctx is not None else None
+                if roster_map is not None and pid in roster_map:
+                    rentry = roster_map[pid]
+                    if team_id is None and rentry.team_id:
+                        team_id = rentry.team_id
+                    if character_id is None and rentry.character_id:
+                        character_id = rentry.character_id
+                    if side is None and rentry.side:
+                        side = rentry.side
+                if side is None and team_id is not None:
+                    side = draft.team_sides.get(team_id)
+
+                inv_timeline_dt = self.op_inv_timeline.get(pkey, [])
+                inv_timeline_s = [
+                    ((dt - t_freeze).total_seconds(), flag) for dt, flag in inv_timeline_dt
+                ]
+                bought_op = (gid, rnum, pid) in op_purchases or (None, rnum, pid) in op_purchases
+                op_kills_s = sorted(op_kill_times.get(pkey, ()))
+                death_t = death_times.get(pkey)
+
+                def _has_op(
+                    t_int: int,
+                    _timeline: list[tuple[float, bool]] = inv_timeline_s,
+                    _bought: bool = bought_op,
+                    _op_kills: list[float] = op_kills_s,
+                    _death: float | None = death_t,
+                ) -> bool:
+                    if _death is not None and float(t_int) > _death + 0.5:
+                        return False
+                    has_op_val = False
+                    if _timeline:
+                        chosen = _timeline[0][1]
+                        for cp_t, flag in _timeline:
+                            if cp_t <= float(t_int) + 0.6:
+                                chosen = flag
+                            else:
+                                break
+                        has_op_val = chosen
+                    if not has_op_val and _bought:
+                        has_op_val = True
+                    if not has_op_val and _op_kills:
+                        if not _timeline:
+                            has_op_val = float(t_int) >= 0.0
+                        elif float(t_int) >= _op_kills[0] - 0.5:
+                            has_op_val = True
+                    return has_op_val
+
+                low_rate = self.series_low_rate or supp_low_rate
+                ticks_out.extend(
+                    sample_movement_ticks(
+                        samples,
+                        series_id=self.series_id,
+                        game_id=gid,
+                        round_number=rnum,
+                        player_id=pid,
+                        team_id=team_id,
+                        side=side,
+                        character_id=character_id,
+                        low_rate=low_rate,
+                        plant_t_round_seconds=plant_t,
+                        has_operator_fn=_has_op,
+                        max_t=max_t,
+                    )
+                )
+
+        return ticks_out
 
 
 def replay_envelopes(
@@ -1041,6 +1576,7 @@ def replay_envelopes(
     rosters: dict[tuple[str, str], dict[str, RosterEntry]] | None = None,
     supplement_casts: dict[str, SupplementCast] | None = None,
     series_low_rate: bool = False,
+    supplement_frames: list[SupplementMovementFrame] | None = None,
 ) -> ReplayResult:
     """Replay a stream of GRID envelopes, separating feed sessions and keeping only valid ones."""
     sessions: list[SessionReplay] = []
@@ -1067,6 +1603,7 @@ def replay_envelopes(
                     rosters,
                     supplement_casts=supplement_casts,
                     series_low_rate=series_low_rate,
+                    supplement_frames=supplement_frames,
                 )
                 continue
             if current is None:
@@ -1077,6 +1614,7 @@ def replay_envelopes(
                     rosters,
                     supplement_casts=supplement_casts,
                     series_low_rate=series_low_rate,
+                    supplement_frames=supplement_frames,
                 )
             current.apply_event(occurred_at, event)
 
@@ -1089,6 +1627,10 @@ def replay_envelopes(
     player_rounds_by_key: dict[tuple[str, int, str], PlayerRoundRecord] = {}
     utility_casts_by_key: dict[str, UtilityCastRecord] = {}
     damage_events_out: list[DamageEventRecord] = []
+    game_maps_out: dict[str, GameMapMeta] = {}
+    kills_out: list[KillRecord] = []
+    move_ticks_by_key: dict[tuple[str, int, str, int], MoveTickRecord] = {}
+    op_stretches_by_key: dict[tuple[str, int, str, int], OpStretchRecord] = {}
 
     for session in valid_sessions:
         for r in session.rounds:
@@ -1100,6 +1642,12 @@ def replay_envelopes(
         for u in session.utility_casts:
             utility_casts_by_key[u.grid_event_id] = u
         damage_events_out.extend(session.damage_events)
+        game_maps_out.update(session.game_maps)
+        kills_out.extend(session.kills)
+        for tk in session.move_ticks:
+            move_ticks_by_key[(tk.game_id, tk.round_number, tk.player_id, tk.t_round_seconds)] = tk
+        for st in session.op_stretches:
+            op_stretches_by_key[(st.game_id, st.round_number, st.player_id, st.t_start)] = st
 
     return ReplayResult(
         series_id=series_id,
@@ -1110,4 +1658,8 @@ def replay_envelopes(
         player_rounds=list(player_rounds_by_key.values()),
         utility_casts=list(utility_casts_by_key.values()),
         damage_events=damage_events_out,
+        game_maps=game_maps_out,
+        kills=kills_out,
+        move_ticks=list(move_ticks_by_key.values()),
+        op_stretches=list(op_stretches_by_key.values()),
     )

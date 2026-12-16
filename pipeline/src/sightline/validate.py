@@ -20,7 +20,7 @@ from sightline.db import open_db
 from sightline.estimator import Vec3, estimate_landing
 
 ARC_FIT_MIN_PAIRS = 30
-ARC_FIT_V0_GRID: tuple[float, ...] = tuple(float(v) for v in range(1000, 2700, 100))
+ARC_FIT_V0_GRID: tuple[float, ...] = tuple(float(v) for v in range(1000, 4100, 100))
 
 
 @dataclass(frozen=True)

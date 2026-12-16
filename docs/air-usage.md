@@ -2,6 +2,14 @@
 
 Credits and request metadata, newest first.
 
+## 2026-12-16 01:48 UTC (after task 3)
+
+- Junie task 3 usage: gemini-4-neon $2.0476 (30 calls), gpt-6-luna helpers $0.0159, gemini-3.5-flash-lite
+  $0.0017. Task total about $2.07, cumulative about $5.24 of the 10-credit allowance. No Anthropic models.
+- Remaining headroom about $4.75: task 4 (build/export) is the last big pipeline task budgeted at ~$2;
+  web tasks 5/6 may need the Nexus fallback (custom:nexus via FIREWORKS_API_KEY, zero JetBrains credits) if
+  the owner approves or quota errors appear. Signal remains quota errors, not the Air counter.
+
 ## 2026-12-16 01:24 UTC (after task 2)
 
 - Junie task 2 usage: gemini-4-neon $1.9534 (21 calls), gpt-6-luna helpers $0.0141, gemini-3.5-flash-lite

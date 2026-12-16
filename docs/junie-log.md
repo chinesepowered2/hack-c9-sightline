@@ -4,6 +4,28 @@ Every Junie run: date, task, model, session id, files changed, tests, outcome, t
 Model rule: gemini-4-neon via JetBrains AI (owner's choice), custom:nexus only on owner instruction or quota
 exhaustion. Never an Anthropic model, never a mix.* preset.
 
+## 2026-12-16 01:34 UTC: Task 3, movement ticks + kills + Operator stretches (gemini-4-neon)
+
+- Session: session-261216-013447-1aol. Duration 816 s. Same pinned flags.
+- Task: map name/bounds from game.map into games_meta, kills table (weapon from stateDelta weaponKills keys,
+  both positions, reversal removal, rollback), move_ticks on a 1 s round-time grid (nearest frame within
+  600 ms / 1100 ms low-rate, freeze ticks from -20 s), op_stretches (maximal has_operator runs with path length,
+  net displacement, op kills, died_holding), CODE_VERSION 0.3.0, validate grid extended to 4000.
+- Key data findings written into movement.py docstring: supplements contain ONLY ability-cast records (their
+  frame_before/frame_after are the 3D movement samples); GRID seriesState carries 2D positions for all players
+  on feed events and REAL inventories (inventory.items[]) at full-state checkpoints; no purchase events exist;
+  spike pickup/drop are the only item events. Op holding therefore comes from actual inventory, not inference.
+- Models used (llmUsage): gemini-4-neon (30 calls, $2.0476, in 269017, cache 2897336, out 53731),
+  helpers gpt-6-luna (76 calls, $0.0159) and gemini-3.5-flash-lite (1 call, $0.0017). No Anthropic models.
+- Tests: Junie 33 passed (28 old unmodified + 5 new), ruff + mypy clean; conductor re-ran all three
+  (33 passed in 109.8 s, ruff clean, mypy clean on 19 files).
+- IDE MCP: get_file_problems on movement.py + test_movement.py, 0 errors (real MCP usage).
+- Smoke stats series 2972883: 16,060 ticks over 46 rounds (median 318/round), 99 op stretches, 333 kills
+  (8 with Operator). Extended v0 grid fit: snake-bite 3400 holdout 762.8 cm, incendiary 3300 holdout 655.4 cm,
+  aftershock 3400 holdout 601.9 cm; most arcs settle inside the widened grid now.
+- Outcome: accepted after full diff review; full re-ingest on 0.3.0 launched, then milestone 3 push.
+  Cumulative Junie spend about $5.24 of the 10-credit allowance.
+
 ## 2026-12-16 01:15 UTC: Task 2, utility casts + landing estimator + validation (gemini-4-neon)
 
 - Session: session-261216-011518-1iq2. Duration 539 s. Same pinned flags as task 1.

@@ -8,8 +8,10 @@ from pathlib import Path
 import duckdb
 
 from sightline.meta import GameMeta, SeriesMeta
+from sightline.movement import MoveTickRecord, OpStretchRecord
 from sightline.replay import (
     DamageEventRecord,
+    KillRecord,
     PlayerRoundRecord,
     RoundRecord,
     TeamEconomyRecord,
@@ -43,6 +45,11 @@ CREATE TABLE IF NOT EXISTS games_meta (
     team2_side VARCHAR,
     team2_score INTEGER,
     session INTEGER,
+    map_name VARCHAR,
+    map_min_x DOUBLE,
+    map_max_x DOUBLE,
+    map_min_y DOUBLE,
+    map_max_y DOUBLE,
     PRIMARY KEY (series_id, game_id, session)
 );
 
@@ -136,6 +143,65 @@ CREATE TABLE IF NOT EXISTS damage_events (
     victim_y DOUBLE
 );
 
+CREATE TABLE IF NOT EXISTS kills (
+    series_id VARCHAR,
+    game_id VARCHAR,
+    round_number INTEGER,
+    occurred_at VARCHAR,
+    t_round_seconds DOUBLE,
+    killer_id VARCHAR,
+    killer_team_id VARCHAR,
+    victim_id VARCHAR,
+    victim_team_id VARCHAR,
+    weapon VARCHAR,
+    killer_x DOUBLE,
+    killer_y DOUBLE,
+    victim_x DOUBLE,
+    victim_y DOUBLE,
+    phase VARCHAR
+);
+
+CREATE TABLE IF NOT EXISTS move_ticks (
+    series_id VARCHAR,
+    game_id VARCHAR,
+    round_number INTEGER,
+    t_round_seconds INTEGER,
+    phase VARCHAR,
+    player_id VARCHAR,
+    team_id VARCHAR,
+    side VARCHAR,
+    character_id VARCHAR,
+    x DOUBLE,
+    y DOUBLE,
+    z DOUBLE,
+    view_x DOUBLE,
+    view_y DOUBLE,
+    speed_cm_s DOUBLE,
+    low_rate BOOLEAN,
+    has_operator BOOLEAN,
+    PRIMARY KEY (series_id, game_id, round_number, player_id, t_round_seconds)
+);
+
+CREATE TABLE IF NOT EXISTS op_stretches (
+    series_id VARCHAR,
+    game_id VARCHAR,
+    round_number INTEGER,
+    player_id VARCHAR,
+    team_id VARCHAR,
+    side VARCHAR,
+    character_id VARCHAR,
+    t_start INTEGER,
+    t_end INTEGER,
+    mean_x DOUBLE,
+    mean_y DOUBLE,
+    path_length_cm DOUBLE,
+    net_displacement_cm DOUBLE,
+    n_op_kills INTEGER,
+    died_holding BOOLEAN,
+    low_rate BOOLEAN,
+    PRIMARY KEY (series_id, game_id, round_number, player_id, t_start)
+);
+
 CREATE TABLE IF NOT EXISTS validation_stats (
     ability VARCHAR PRIMARY KEY,
     family VARCHAR,
@@ -163,6 +229,11 @@ def open_db(db_path: Path) -> duckdb.DuckDBPyConnection:
     conn = duckdb.connect(str(db_path))
     conn.execute(SCHEMA_SQL)
     conn.execute("ALTER TABLE rounds ADD COLUMN IF NOT EXISTS freezetime_ended_at VARCHAR")
+    conn.execute("ALTER TABLE games_meta ADD COLUMN IF NOT EXISTS map_name VARCHAR")
+    conn.execute("ALTER TABLE games_meta ADD COLUMN IF NOT EXISTS map_min_x DOUBLE")
+    conn.execute("ALTER TABLE games_meta ADD COLUMN IF NOT EXISTS map_max_x DOUBLE")
+    conn.execute("ALTER TABLE games_meta ADD COLUMN IF NOT EXISTS map_min_y DOUBLE")
+    conn.execute("ALTER TABLE games_meta ADD COLUMN IF NOT EXISTS map_max_y DOUBLE")
     return conn
 
 
@@ -188,14 +259,23 @@ def write_series_transaction(
     code_version: str,
     utility_casts: list[UtilityCastRecord] | None = None,
     damage_events: list[DamageEventRecord] | None = None,
+    kills: list[KillRecord] | None = None,
+    move_ticks: list[MoveTickRecord] | None = None,
+    op_stretches: list[OpStretchRecord] | None = None,
 ) -> None:
     """Atomically replace and record all derived rows for a single series."""
     sid = series_meta.series_id
     now = datetime.now(tz=UTC)
     casts_list = utility_casts or []
     damage_list = damage_events or []
+    kills_list = kills or []
+    ticks_list = move_ticks or []
+    stretches_list = op_stretches or []
     conn.execute("BEGIN TRANSACTION")
     try:
+        conn.execute("DELETE FROM op_stretches WHERE series_id = ?", [sid])
+        conn.execute("DELETE FROM move_ticks WHERE series_id = ?", [sid])
+        conn.execute("DELETE FROM kills WHERE series_id = ?", [sid])
         conn.execute("DELETE FROM damage_events WHERE series_id = ?", [sid])
         conn.execute("DELETE FROM utility_casts WHERE series_id = ?", [sid])
         conn.execute("DELETE FROM player_rounds WHERE series_id = ?", [sid])
@@ -225,8 +305,9 @@ def write_series_transaction(
                 INSERT INTO games_meta (
                     series_id, game_id, game_number, map, patch, started_at, finished,
                     winner_team_id, team1_id, team1_name, team1_side, team1_score,
-                    team2_id, team2_name, team2_side, team2_score, session
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    team2_id, team2_name, team2_side, team2_score, session,
+                    map_name, map_min_x, map_max_x, map_min_y, map_max_y
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     (
@@ -247,6 +328,11 @@ def write_series_transaction(
                         g.team2_side,
                         g.team2_score,
                         g.session,
+                        g.grid_map_name or g.map_name,
+                        g.map_min_x,
+                        g.map_max_x,
+                        g.map_min_y,
+                        g.map_max_y,
                     )
                     for g in games_meta
                 ],
@@ -406,6 +492,102 @@ def write_series_transaction(
                         d.victim_y,
                     )
                     for d in damage_list
+                ],
+            )
+
+        if kills_list:
+            conn.executemany(
+                """
+                INSERT INTO kills (
+                    series_id, game_id, round_number, occurred_at, t_round_seconds,
+                    killer_id, killer_team_id, victim_id, victim_team_id, weapon,
+                    killer_x, killer_y, victim_x, victim_y, phase
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        k.series_id,
+                        k.game_id,
+                        k.round_number,
+                        k.occurred_at,
+                        k.t_round_seconds,
+                        k.killer_id,
+                        k.killer_team_id,
+                        k.victim_id,
+                        k.victim_team_id,
+                        k.weapon,
+                        k.killer_x,
+                        k.killer_y,
+                        k.victim_x,
+                        k.victim_y,
+                        k.phase,
+                    )
+                    for k in kills_list
+                ],
+            )
+
+        if ticks_list:
+            conn.executemany(
+                """
+                INSERT INTO move_ticks (
+                    series_id, game_id, round_number, t_round_seconds, phase,
+                    player_id, team_id, side, character_id,
+                    x, y, z, view_x, view_y, speed_cm_s, low_rate, has_operator
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        tk.series_id,
+                        tk.game_id,
+                        tk.round_number,
+                        tk.t_round_seconds,
+                        tk.phase,
+                        tk.player_id,
+                        tk.team_id,
+                        tk.side,
+                        tk.character_id,
+                        tk.x,
+                        tk.y,
+                        tk.z,
+                        tk.view_x,
+                        tk.view_y,
+                        tk.speed_cm_s,
+                        tk.low_rate,
+                        tk.has_operator,
+                    )
+                    for tk in ticks_list
+                ],
+            )
+
+        if stretches_list:
+            conn.executemany(
+                """
+                INSERT INTO op_stretches (
+                    series_id, game_id, round_number, player_id, team_id, side, character_id,
+                    t_start, t_end, mean_x, mean_y, path_length_cm, net_displacement_cm,
+                    n_op_kills, died_holding, low_rate
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        st.series_id,
+                        st.game_id,
+                        st.round_number,
+                        st.player_id,
+                        st.team_id,
+                        st.side,
+                        st.character_id,
+                        st.t_start,
+                        st.t_end,
+                        st.mean_x,
+                        st.mean_y,
+                        st.path_length_cm,
+                        st.net_displacement_cm,
+                        st.n_op_kills,
+                        st.died_holding,
+                        st.low_rate,
+                    )
+                    for st in stretches_list
                 ],
             )
 
