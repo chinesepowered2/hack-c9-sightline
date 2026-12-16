@@ -2,6 +2,13 @@
 
 Credits and request metadata, newest first.
 
+## 2026-12-16 07:15 UTC (milestone 12)
+
+- No model spend: milestone 12 was conductor work plus local JetBrains IDE tooling (headless
+  inspections, formatter, MCP). The JetBrains-side ledger stands at about $13.12 across the six
+  gemini-4-neon feature tasks; Nexus runs report 0.0 (no price table, Fireworks dashboard is
+  authoritative for any auto-router billing).
+
 ## 2026-12-16 03:58 UTC: First Nexus run in production (consolidated review)
 
 - The --review pass over milestones 1-6 ran entirely on custom:nexus (Fireworks "auto"): 750 calls,

@@ -590,7 +590,7 @@ body,
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  border: 1.5px dashed #f8fafc;
+  border: 2px dashed #f8fafc;
 }
 
 .atlas-sidebar {

@@ -4,6 +4,15 @@ Every Junie run: date, task, model, session id, files changed, tests, outcome, t
 Model rule: gemini-4-neon via JetBrains AI (owner's choice), custom:nexus only on owner instruction or quota
 exhaustion. Never an Anthropic model, never a mix.* preset.
 
+## 2026-12-16 05:40-07:15 UTC: Milestone 12, IDE inspections + docs + media prep (conductor only)
+
+- No Junie or Nexus sessions in this milestone: the JetBrains AI quota remains exhausted and the
+  Nexus router cannot land edits, so the conductor ran everything directly. Zero further credits.
+- JetBrains tooling used instead: headless PyCharm + WebStorm inspections through the committed
+  Sightline profile (scripts/inspect.sh, five scoped passes), the headless formatter
+  (scripts/format.sh), and the IDE MCP server for per-file verification while the GUI was up.
+  Triage with evidence: docs/inspection-triage.md.
+
 ## 2026-12-16 04:02-04:45 UTC: Task 7, gating fix + honest chip + gzip export (Nexus attempts, then conductor)
 
 - Nexus attempt 1: session-261216-040238-ixlo, 357 s, 281 calls, cost 0.0 reported. Hit the default

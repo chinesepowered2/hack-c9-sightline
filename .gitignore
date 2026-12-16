@@ -35,6 +35,9 @@ pipeline/var/
 *.wav
 demo/footage/
 
+# Headless inspection reports
+.inspect-out/
+
 # IDE user-specific files (shareable .idea files are committed)
 .idea/workspace.xml
 .idea/usage.statistics.xml

@@ -138,7 +138,10 @@ describe('validator range and integrity checks', () => {
   };
 
   it('distinguishes missing nullable keys from explicit null', () => {
-    expect(validateManifest({ ...SYNTHETIC_MANIFEST, validation: [VALIDATION_ROW_NULLS] }).validation).toHaveLength(1);
+    expect(validateManifest({
+      ...SYNTHETIC_MANIFEST,
+      validation: [VALIDATION_ROW_NULLS],
+    }).validation).toHaveLength(1);
     const { median_error: omitted, ...rowMissing } = VALIDATION_ROW_NULLS;
     expect(omitted).toBeNull();
     expect(() =>
@@ -147,10 +150,19 @@ describe('validator range and integrity checks', () => {
   });
 
   it('rejects non-integer counts, negative counts and non-positive bins', () => {
-    expect(() => validateManifest({ ...SYNTHETIC_MANIFEST, min_sample_default: 2.5 })).toThrowError(SchemaError);
-    expect(() => validateManifest({ ...SYNTHETIC_MANIFEST, width_bins: 0 })).toThrowError(/positive integer/);
+    expect(() => validateManifest({
+      ...SYNTHETIC_MANIFEST,
+      min_sample_default: 2.5,
+    })).toThrowError(SchemaError);
+    expect(() => validateManifest({
+      ...SYNTHETIC_MANIFEST,
+      width_bins: 0,
+    })).toThrowError(/positive integer/);
     expect(() =>
-      validateManifest({ ...SYNTHETIC_MANIFEST, counts: { ...SYNTHETIC_MANIFEST.counts, teams: -1 } }),
+      validateManifest({
+        ...SYNTHETIC_MANIFEST,
+        counts: { ...SYNTHETIC_MANIFEST.counts, teams: -1 },
+      }),
     ).toThrowError(SchemaError);
     expect(() =>
       validateTeamMapBundle({
@@ -184,9 +196,13 @@ describe('validator range and integrity checks', () => {
     for (const bad of [256, -1, 1.5]) {
       const values = Array.from({ length: 16 }, () => 0);
       values[0] = bad;
-      expect(() => validateMapDensity({ ...density, values })).toThrowError(/integer in \[0, 255\]/);
+      expect(() => validateMapDensity({ ...density, values })).toThrowError(/integer in \[0, 255]/);
     }
-    expect(() => validateMapDensity({ ...density, width: 0, values: [] })).toThrowError(/positive integer/);
+    expect(() => validateMapDensity({
+      ...density,
+      width: 0,
+      values: [],
+    })).toThrowError(/positive integer/);
   });
 
   it('enforces the time bucket allowlist including freeze and 90+', () => {
@@ -210,7 +226,10 @@ describe('validator range and integrity checks', () => {
       validateTeamMapBundle({ ...SYNTHETIC_TEAM_MAP, groups: [...SYNTHETIC_TEAM_MAP.groups, g0] }),
     ).toThrowError(/duplicate group_id/);
     expect(() =>
-      validateTeamMapBundle({ ...SYNTHETIC_TEAM_MAP, cells: [...SYNTHETIC_TEAM_MAP.cells, [999999, 1, 2, 1, 1]] }),
+      validateTeamMapBundle({
+        ...SYNTHETIC_TEAM_MAP,
+        cells: [...SYNTHETIC_TEAM_MAP.cells, [999999, 1, 2, 1, 1]],
+      }),
     ).toThrowError(/orphan cell/);
     expect(() =>
       validateTeamMapBundle({
@@ -266,7 +285,12 @@ describe('validator range and integrity checks', () => {
     expect(() =>
       validateTeamPistolProfile({
         ...SYNTHETIC_PISTOL,
-        maps: { lotus: { ...lotus, top_weapons: [{ weapon: 'ghost', kills: 21, total_kills: 20, share: 1 }] } },
+        maps: {
+          lotus: {
+            ...lotus,
+            top_weapons: [{ weapon: 'ghost', kills: 21, total_kills: 20, share: 1 }],
+          },
+        },
       }),
     ).toThrowError(/total_kills/);
     expect(() =>
@@ -296,7 +320,10 @@ describe('validator range and integrity checks', () => {
       handoffs: [],
     };
     expect(validateOpMapProfile(OP_BASE).merged_stretches).toBe(8);
-    expect(() => validateOpMapProfile({ ...OP_BASE, merged_stretches: 11 })).toThrowError(/raw_stretches/);
+    expect(() => validateOpMapProfile({
+      ...OP_BASE,
+      merged_stretches: 11,
+    })).toThrowError(/raw_stretches/);
     const BUY = {
       round_type: 'full',
       n_rounds: 10,
@@ -308,7 +335,10 @@ describe('validator range and integrity checks', () => {
       low_sample: false,
     };
     expect(() =>
-      validateOpMapProfile({ ...OP_BASE, buy_rates: [{ ...BUY, operator_rounds: 11, operator_rate: 1 }] }),
+      validateOpMapProfile({
+        ...OP_BASE,
+        buy_rates: [{ ...BUY, operator_rounds: 11, operator_rate: 1 }],
+      }),
     ).toThrowError(/operator_rounds/);
     expect(() =>
       validateOpMapProfile({ ...OP_BASE, buy_rates: [{ ...BUY, operator_rate: 1.2 }] }),
@@ -324,10 +354,18 @@ describe('validator range and integrity checks', () => {
       low_sample: false,
       top_readable_habits: [],
     };
-    const SS = { team_id: '79', team_name: 'Cloud9', seasons: ['2025'], maps: { haven: { defender: ssSide } } };
+    const SS = {
+      team_id: '79',
+      team_name: 'Cloud9',
+      seasons: ['2025'],
+      maps: { haven: { defender: ssSide } },
+    };
     expect(validateTeamSelfScout(SS).maps['haven']?.['defender']?.entropy_norm).toBe(0.4);
     expect(
-      validateTeamSelfScout({ ...SS, maps: { haven: { defender: { ...ssSide, entropy_norm: null } } } })
+      validateTeamSelfScout({
+        ...SS,
+        maps: { haven: { defender: { ...ssSide, entropy_norm: null } } },
+      })
         .maps['haven']?.['defender']?.entropy_norm,
     ).toBeNull();
     const { entropy_norm: droppedEntropy, ...sideMissingEntropy } = ssSide;
@@ -336,7 +374,10 @@ describe('validator range and integrity checks', () => {
       validateTeamSelfScout({ ...SS, maps: { haven: { defender: sideMissingEntropy } } }),
     ).toThrowError(/entropy_norm/);
     expect(() =>
-      validateTeamSelfScout({ ...SS, maps: { haven: { defender: { ...ssSide, entropy_norm: 1.5 } } } }),
+      validateTeamSelfScout({
+        ...SS,
+        maps: { haven: { defender: { ...ssSide, entropy_norm: 1.5 } } },
+      }),
     ).toThrowError(/ratio/);
     const habit = {
       player: 'a',

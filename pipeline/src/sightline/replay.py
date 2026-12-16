@@ -1609,18 +1609,18 @@ class _SessionAccumulator:
                     side = draft.team_sides.get(team_id)
 
                 inv_timeline_dt = self.op_inv_timeline.get(pkey, [])
-                inv_timeline_s = [
+                inv_timeline_s = tuple(
                     ((dt - t_freeze).total_seconds(), flag) for dt, flag in inv_timeline_dt
-                ]
+                )
                 bought_op = (gid, rnum, pid) in op_purchases or (None, rnum, pid) in op_purchases
-                op_kills_s = sorted(op_kill_times.get(pkey, ()))
+                op_kills_s = tuple(sorted(op_kill_times.get(pkey, ())))
                 death_t = death_times.get(pkey)
 
                 def _has_op(
                     t_int: int,
-                    _timeline: list[tuple[float, bool]] = inv_timeline_s,
+                    _timeline: tuple[tuple[float, bool], ...] = inv_timeline_s,
                     _bought: bool = bought_op,
-                    _op_kills: list[float] = op_kills_s,
+                    _op_kills: tuple[float, ...] = op_kills_s,
                     _death: float | None = death_t,
                 ) -> bool:
                     if _death is not None and float(t_int) > _death + 0.5:
@@ -1710,6 +1710,7 @@ def replay_envelopes(
                     series_low_rate=series_low_rate,
                     supplement_frames=supplement_frames,
                 )
+            assert current is not None
             current.apply_event(occurred_at, event)
 
     if current is not None and current.seen_events > 0:

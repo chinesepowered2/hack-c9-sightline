@@ -2,6 +2,60 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 12: IDE inspections, formatter, judge docs (conductor)
+
+- Headless inspection harness `scripts/inspect.sh`: five scoped passes (PyCharm on `pipeline/src`,
+  `pipeline/tests`, `docs`; WebStorm on `web/src`, `web/tests`), about 110 s total. Scoping matters
+  twice over: a whole-project pass walks the auto-registered `node_modules` JavaScript library and
+  timed out at 40 minutes twice, and killed runs leave stale caches that replay findings on
+  already-fixed lines. Removing `~/.cache/JetBrains/<IDE>` before a truthful pass fixes both.
+  `scripts/format.sh` runs each IDE's headless formatter with the committed scheme extracted from
+  `.idea/codeStyles/Project.xml`.
+- Six code fixes from inspection: module-scope PEP 695 type aliases in `build.py` (PyCharm rejects
+  function-scoped `type` statements), renamed shadows (`p_name`, `record`'s `data`, a movement
+  lambda), tuple default captures in `replay.py` closures plus an explicit
+  `assert current is not None`, seeded list accumulators in `build.py`, a bound `dict[str, Any]`
+  entry plus deterministic sorted key iteration in `export.py`, and the `validateCubeGroup`
+  literal return in `validators.ts`. All byte-identical derived rows; `CODE_VERSION` stays 0.4.0.
+- Final scoped pass: 33 first-party findings, every one triaged in `docs/inspection-triage.md`
+  (fixed, false positive, or accepted with reason). The shared Sightline profile disables only
+  seven proven-noise checks: spell/natural-language checking, `PyClassHasNoInit`,
+  `CssNoGenericFontName` (both IDEs flag `var()` fonts whose roots end in `sans-serif`/`monospace`)
+  and `CssUnusedSymbol` (284 hits proven used in TSX). Accepted residue: duplicated-code clusters
+  (17), mypy-clean JSON-boundary and defaultdict typing (12), the deliberate `unknown`-sanitizing
+  idiom in `loaders.ts` (2), one intentional protected-member access in a test, one stale unused
+  import false positive.
+- Formatter scheme amended to match the codebase (`SPACES_WITHIN_IMPORTS` and
+  `SPACES_WITHIN_OBJECT_LITERAL_BRACES` on, Python continuation indent 4), so re-formatting is
+  idempotent instead of churn. Disclosure: `validators.test.ts` picked up 100-column wraps on 67
+  lines; every assertion is unchanged (vitest proof below). MCP `get_file_problems` with
+  `errorsOnly` returned zero errors for all five touched source files with the GUI open.
+- `.idea` module semantics discovered the hard way: in a module file `$MODULE_DIR$` resolves to
+  the project root, not the `.idea` directory, so the original `../` paths pointed outside the
+  repo (which is also why inspection kept crawling the data repo). Fixed layout: root module
+  excludes `pipeline`, `web`, `.inspect-out`; `sightline.iml` owns `pipeline` (src sources, tests,
+  venv excluded); `web.iml` owns `web` (node_modules, dist, reports, public/data excluded).
+  PyCharm merges these on exit via pyproject auto-import, and WebStorm deletes the Python module
+  outright (no Python support); the shareable files were restored by hand after the GUIs closed.
+  To browse the frontend in WebStorm, open `web/` as its own project rather than the repo root.
+- PyCharm GUI clip captured (34.9 s, module-scope aliases plus the "No problems found" widget plus
+  the uv SDK indicator) for the demo insert; six 1920x1080 view screenshots committed under
+  `docs/screenshots/`. WebStorm and DataGrip GUI clips skipped: their free non-commercial licenses
+  require an account login whose terms include IDE usage/creation data collection for AI training
+  by default, which is not acceptable to accept on the owner's behalf for a GRID-data project.
+  Headless WebStorm reports stand in as its evidence; nothing was accepted or purchased in either
+  IDE, including the Junie trial card.
+- Judge-facing docs written: rewritten `README.md` (measured results first, sponsor table plus
+  per-tool sections, architecture diagram, no caveats), `docs/devpost.md`, `docs/jetbrains.md`
+  (setup plus receipts), `AI_SHOWCASE.md` (crew, session ledger, workflow-video script),
+  `docs/inspection-triage.md`. Stale headline numbers corrected against fresh exports: the FQR
+  toxic-screen A-site card is 21/21 rounds over 2 matches; the Sentinels Lotus opener card is
+  83% (10/12 rounds) over 7 matches.
+- Verified: `uv run ruff check .`, `uv run mypy src` (16 files, clean), `uv run pytest -q`
+  (54 passed, run three times across the milestone), `pnpm typecheck`, `pnpm test` (65 passed),
+  `pnpm build`, Playwright demo story (1 passed), export-policy assertion over
+  `web/public/data`, `scripts/prepush-check.sh`.
+
 ## 2026-12-16 Milestone 11: geometry, accessibility, URL hardening, validator ranges (conductor)
 
 - Aspect-preserving map projection: computeDrawRect letterboxes the map's real bounds inside the
@@ -106,8 +160,8 @@ Decisions, problems, what was verified. Newest first.
 ## 2026-12-16 Milestone 8: scoring correctness, rounds-based support, honest entropy (conductor)
 
 - Op counter support now counts DISTINCT ROUNDS, never stretches: re-peeking five times in one round
-  is one round of evidence. Cards, headline and low-sample badges gate on cluster/callout rounds
-  >= 10 and window rounds >= 10 at >= 60%; rotation clauses must independently pass the same gates
+  is one round of evidence. Cards, headline and low-sample badges gate on cluster/callout
+  rounds >= 10 and window rounds >= 10 at >= 60%; rotation clauses must independently pass the same gates
   and quote their denominator.
 - The honest gate initially produced ZERO op cards league-wide: 350 cm DBSCAN micro-clusters split
   corridors, and stretch-based shares had been pure re-peek inflation (top micro share on >= 10
@@ -153,6 +207,33 @@ Decisions, problems, what was verified. Newest first.
   needs-user.
 - Verified: pytest 42/42, ruff + mypy clean, tsc clean, vitest 29/29, Playwright pass with new
   non-empty-default-heat assertions, policy PASS on the real export, browser screenshot.
+
+## 2026-12-16 Milestone 6: Op Profiler, Report, Counter, Self-scout, E2E (Junie task 6)
+
+- Four new views on the Atlas shell: Operator/Odin buy and possession tables with real inventory
+  denominators and hand-off flows, 0-20/20-40/40+ setup windows with outcomes and posture badges;
+  printable one-page-per-map dossier (A4/Letter toggle, print stylesheet); deterministic counter
+  cards with expandable evidence; self-scout entropy gauge, readable habits and an embedded
+  own-team Atlas. About & method modal, deep-link URL state for all five views.
+- Junie gemini-4-neon, session session-261216-031606-c920, 782 s, task $2.89 (cumulative about
+  $13.12, 169 neon calls across six tasks). Conductor re-ran tsc, vitest 24/24, build and the new
+  Playwright demo story (1 passed, video + 6 screenshots) and inspected all five views in the VM
+  browser with zero console errors on the 2-series dev data; low-sample states honest everywhere.
+- IDE MCP get_file_problems on OpProfiler.tsx and Report.tsx: 0 problems. Pushed as a2eb76b.
+
+## 2026-12-16 Milestone 5: web shell and canvas Utility Atlas (Junie task 5)
+
+- Vite 6 + React 19 + TypeScript strict SPA: URL filter codec, runtime data validators without
+  casts, DPR-aware canvas heatmap (viridis cast, cividis landing, confidence rings, keyboard
+  cursor + aria-live), full filter rail, fingerprint sidebar with shares and badges, time slider,
+  low-sample gating with explicit include toggle, bundled IBM Plex fonts, deterministic default
+  view (FlyQuest Red).
+- Junie gemini-4-neon, session session-261216-030436-nr1a, 588 s, task $2.12. Conductor re-ran
+  tsc strict, vitest 16/16 and the build (85 KB gzip JS), opened the app in the VM browser:
+  0 console errors, correct badges on smoke data. IDE MCP problems on FilterRail.tsx/Atlas.tsx
+  drove explicit react type imports, then 0 problems. Pushed as 4f86968. Junie hit the DuckDB
+  writer lock from the running full re-ingest and correctly used the existing exports instead
+  of waiting or killing it.
 
 ## 2026-12-16 Milestone 4: aggregate build, static export, policy enforcement (Junie task 4)
 
@@ -236,8 +317,8 @@ Decisions, problems, what was verified. Newest first.
   not assume 10. Demo series 2972883: 46 rounds across 2 maps.
 - Qodana first run failed on bootstrap `cd pipeline` before pipeline existed; fixed with a guard (d356a7a).
   Second failure: uv cache /root/.cache not writable in the scan container; fixed with UV_CACHE_DIR (a1db1d6).
-  Third failure: container Python is 3.12 and the exported requirements included sightline itself (needs
-  >=3.13); fixed with --no-emit-project (340e655). Qodana then passed on the full pipeline code (run
+  Third failure: container Python is 3.12 and the exported requirements included sightline itself
+  (needs >=3.13); fixed with --no-emit-project (340e655). Qodana then passed on the full pipeline code (run
   49691329083), real JetBrains inspections in CI, no token, no cloud.
 - Air note: with JUNIE_API_KEY exported per the owner's instruction, Junie talks to JetBrains AI directly, so
   `air gateway log` stays empty and `air limit` does not reflect that usage; credit tracking uses Junie's own

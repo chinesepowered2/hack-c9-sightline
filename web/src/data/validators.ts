@@ -385,7 +385,7 @@ function validateCubeGroup(value: unknown, path: string): CubeGroup {
   const rec = expectRecord(value, path);
   const patchVal = rec['patch'];
   const eventVal = rec['event'];
-  const base: CubeGroup = {
+  return {
     group_id: expectCount(rec['group_id'], `${path}.group_id`),
     layer: validateLayer(rec['layer'], `${path}.layer`),
     ability: expectString(rec['ability'], `${path}.ability`),
@@ -407,7 +407,6 @@ function validateCubeGroup(value: unknown, path: string): CubeGroup {
     patch: patchVal !== undefined ? expectString(patchVal, `${path}.patch`) : undefined,
     event: eventVal !== undefined ? expectString(eventVal, `${path}.event`) : undefined,
   };
-  return base;
 }
 
 function validateCubeCell(value: unknown, path: string): CubeCell {

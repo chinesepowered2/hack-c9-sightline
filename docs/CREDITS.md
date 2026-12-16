@@ -8,6 +8,7 @@ Sightline builds on these open-source projects and services:
 - Cloud9 Esports: the hackathon, the starter data repository and the coaching workflow this tool serves.
 - JetBrains: Junie (main builder agent), JetBrains Air CLI (routing, quota, logs), PyCharm and WebStorm
   (inspections, refactoring, MCP tools), Qodana (CI inspections).
+- Qwen (qwen4-max) conductor agent: planning, Junie review, and the implementation of milestones 7-12.
 
 ## Pipeline (Python)
 
@@ -21,6 +22,7 @@ Sightline builds on these open-source projects and services:
 
 - Vite: build tooling.
 - React: UI.
+- IBM Plex Sans and IBM Plex Mono (IBM, SIL Open Font License), bundled via Fontsource.
 - Vitest: unit tests.
 - Playwright: end-to-end tests and demo capture.
 

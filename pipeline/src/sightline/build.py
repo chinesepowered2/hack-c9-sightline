@@ -89,6 +89,11 @@ def first_kills_cte() -> str:
 OpWindowName = Literal["freeze", "0-20", "20-40", "40+"]
 AggressionKind = Literal["aggressive_forward", "passive_deep"]
 
+type GroupKey = tuple[str, str, str, str, str, str, str, str, str, str, str, str]
+type CellBinMap = dict[tuple[int, int], list[float]]
+type AbilityKey = tuple[str, str, str]
+type SsGroupKey = tuple[str, str, str, str, str, str]
+
 
 @dataclass(frozen=True)
 class GridSpec:
@@ -1345,8 +1350,8 @@ def build_aggregates(
             ).fetchall():
                 player_names[str(pid_raw)] = str(pname_raw)
 
-        def p_name(pid: str) -> str:
-            return player_names.get(pid, "unknown")
+        def p_name(player_id: str) -> str:
+            return player_names.get(player_id, "unknown")
 
         # Validation stats + fitted v0 map for arc re-estimation
         val_rows = conn.execute(
@@ -1544,8 +1549,6 @@ def build_aggregates(
         ).fetchall()
 
         # Accumulators per (team_id, map)
-        GroupKey = tuple[str, str, str, str, str, str, str, str, str, str, str, str]
-        CellBinMap = dict[tuple[int, int], list[float]]
         cube_cells_acc: dict[tuple[str, str], dict[GroupKey, CellBinMap]] = defaultdict(
             lambda: defaultdict(dict)
         )
@@ -1558,7 +1561,6 @@ def build_aggregates(
         cube_dates_acc: dict[tuple[str, str], dict[GroupKey, list[str]]] = defaultdict(
             lambda: defaultdict(list)
         )
-        AbilityKey = tuple[str, str, str]
         ability_rounds_acc: dict[tuple[str, str], dict[AbilityKey, set[tuple[str, str, int]]]] = (
             defaultdict(lambda: defaultdict(set))
         )
@@ -1666,10 +1668,10 @@ def build_aggregates(
                 b_idx = grid.bin_index(cast_x, cast_y)
                 cell = cube_cells_acc[tm_key][gkey_cast].get(b_idx)
                 if cell is None:
-                    cube_cells_acc[tm_key][gkey_cast][b_idx] = [1.0, 1.0]
-                else:
-                    cell[0] += 1.0
-                    cell[1] += 1.0
+                    cell = [0.0, 0.0]
+                    cube_cells_acc[tm_key][gkey_cast][b_idx] = cell
+                cell[0] += 1.0
+                cell[1] += 1.0
                 cube_rounds_acc[tm_key][gkey_cast].add((sid, gid, rnum))
                 cube_series_acc[tm_key][gkey_cast].add(sid)
                 ability_rounds_acc[tm_key][(ability, side, "cast")].add((sid, gid, rnum))
@@ -1695,10 +1697,10 @@ def build_aggregates(
                 b_idx = grid.bin_index(est_x, est_y)
                 cell = cube_cells_acc[tm_key][gkey_land].get(b_idx)
                 if cell is None:
-                    cube_cells_acc[tm_key][gkey_land][b_idx] = [confidence, 1.0]
-                else:
-                    cell[0] += confidence
-                    cell[1] += 1.0
+                    cell = [0.0, 0.0]
+                    cube_cells_acc[tm_key][gkey_land][b_idx] = cell
+                cell[0] += confidence
+                cell[1] += 1.0
                 cube_rounds_acc[tm_key][gkey_land].add((sid, gid, rnum))
                 cube_series_acc[tm_key][gkey_land].add(sid)
                 ability_rounds_acc[tm_key][(ability, side, "landing")].add((sid, gid, rnum))
@@ -1739,7 +1741,6 @@ def build_aggregates(
         for (tid, mname, side, pid, agent, ability), pts in early_casts.items():
             early_by_tm[(tid, mname)].append((side, pid, agent, ability, pts))
 
-        SsGroupKey = tuple[str, str, str, str, str, str]
         ss_group_stats: dict[
             SsGroupKey, tuple[int, list[int], set[tuple[str, str, int]]]
         ] = {}
@@ -2130,7 +2131,7 @@ def build_aggregates(
                 w_hold = round(sum(s.hold_seconds for s in w_items) / w_n, 2) if w_n > 0 else 0.0
                 w_kills = sum(s.n_op_kills for s in w_items)
                 w_died = sum(1 for s in w_items if s.died_holding)
-                w_aggs = [
+                w_aggs: list[AggressionKind] = [
                     classify_op_aggression(
                         s.mean_x, s.mean_y, s.net_displacement_cm, atk_spawn, def_spawn
                     )

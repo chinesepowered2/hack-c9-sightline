@@ -83,7 +83,7 @@ def _prune_cube_patch_event(
         )
         entry = merged_groups_meta.get(key)
         if entry is None:
-            entry = {
+            new_entry: dict[str, Any] = {
                 "layer": str(g["layer"]),
                 "ability": str(g["ability"]),
                 "side": str(g["side"]),
@@ -101,7 +101,8 @@ def _prune_cube_patch_event(
                 "first_date": "",
                 "last_date": "",
             }
-            merged_groups_meta[key] = entry
+            merged_groups_meta[key] = new_entry
+            entry = new_entry
 
         entry["n_rounds"] = int(entry["n_rounds"]) + int(g["n_rounds"])
         entry["n_matches"] = int(entry["n_matches"]) + int(g["n_matches"])
@@ -292,7 +293,7 @@ def _format_team_map_payload(
                 "n_rounds": int(val["n_rounds"]),
                 "n_matches": int(val["n_matches"]),
             }
-            for key, val in sorted(raw.get("ability_margins", {}).items())
+            for key, val in sorted(dict(raw.get("ability_margins", {})).items())
         },
         "groups": groups_out,
         "cells": cells_out,
@@ -391,15 +392,15 @@ def _write_all_exports(
     }
     file_sizes: dict[str, int] = {}
 
-    def record(rel_path: str, category: str, payload: Any) -> None:
+    def record(rel_path: str, category: str, data: Any) -> None:
         is_manifest = rel_path == "manifest.json"
         stored_rel = rel_path if is_manifest else f"{rel_path}.gz"
-        size = _write_json(out_dir / stored_rel, payload, compress=not is_manifest)
+        size = _write_json(out_dir / stored_rel, data, compress=not is_manifest)
         file_sizes[stored_rel] = size
         category_bytes[category] += size
 
     # 1. maps/<map>/density.json + callouts.json
-    for mname, density in sorted(artifacts.get("densities", {}).items()):
+    for mname, density in sorted(dict(artifacts.get("densities", {})).items()):
         bounds = density["bounds"]
         record(
             f"maps/{mname}/density.json",
@@ -419,7 +420,7 @@ def _write_all_exports(
             },
         )
 
-    for mname, callout_data in sorted(artifacts.get("callouts", {}).items()):
+    for mname, callout_data in sorted(dict(artifacts.get("callouts", {})).items()):
         bounds = callout_data["bounds"]
         record(
             f"maps/{mname}/callouts.json",
@@ -451,19 +452,19 @@ def _write_all_exports(
         )
 
     # 2. teams/<team_id>/maps/<map>.json
-    for tid, maps_dict in sorted(artifacts.get("team_maps", {}).items()):
-        for mname, raw_tm in sorted(maps_dict.items()):
+    for tid, maps_dict in sorted(dict(artifacts.get("team_maps", {})).items()):
+        for mname, raw_tm in sorted(dict(maps_dict).items()):
             payload = _format_team_map_payload(raw_tm, prune_patch_event=prune_patch_event)
             record(f"teams/{tid}/maps/{mname}.json", "teams_maps", payload)
 
     # 3. teams/<team_id>/op/<map>.json
-    for tid, maps_dict in sorted(artifacts.get("op_profiles", {}).items()):
-        for mname, raw_op in sorted(maps_dict.items()):
+    for tid, maps_dict in sorted(dict(artifacts.get("op_profiles", {})).items()):
+        for mname, raw_op in sorted(dict(maps_dict).items()):
             payload = _format_op_map_payload(raw_op)
             record(f"teams/{tid}/op/{mname}.json", "teams_op", payload)
 
     # 4. teams/<team_id>/pistol.json
-    for tid, raw_pistol in sorted(artifacts.get("pistol_profiles", {}).items()):
+    for tid, raw_pistol in sorted(dict(artifacts.get("pistol_profiles", {})).items()):
         record(
             f"teams/{tid}/pistol.json",
             "teams_pistol",
@@ -475,7 +476,7 @@ def _write_all_exports(
         )
 
     # 5. counter/<team_id>.json
-    for tid, raw_cp in sorted(artifacts.get("counter_plans", {}).items()):
+    for tid, raw_cp in sorted(dict(artifacts.get("counter_plans", {})).items()):
         cards_out = [
             {
                 "id": str(c["id"]),
@@ -507,7 +508,7 @@ def _write_all_exports(
         )
 
     # 6. selfscout/<team_id>.json
-    for tid, raw_ss in sorted(artifacts.get("self_scouts", {}).items()):
+    for tid, raw_ss in sorted(dict(artifacts.get("self_scouts", {})).items()):
         record(
             f"selfscout/{tid}.json",
             "selfscout",
@@ -523,7 +524,7 @@ def _write_all_exports(
     pruned_dims = ["patch", "event"] if prune_patch_event else []
     files_list = sorted(["manifest.json", *file_sizes.keys()])
     maps_manifest: dict[str, Any] = {}
-    for mname, mdata in sorted(artifacts.get("maps", {}).items()):
+    for mname, mdata in sorted(dict(artifacts.get("maps", {})).items()):
         b = mdata["bounds"]
         maps_manifest[mname] = {
             "bounds": {

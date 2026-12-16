@@ -378,7 +378,7 @@ def derive_op_stretches(
 
     stretches: list[OpStretchRecord] = []
     for (series_id, game_id, round_number, player_id), player_ticks in sorted(grouped.items()):
-        player_ticks.sort(key=lambda tk: tk.t_round_seconds)
+        player_ticks.sort(key=lambda t: t.t_round_seconds)
 
         runs: list[list[MoveTickRecord]] = []
         current_run: list[MoveTickRecord] = []

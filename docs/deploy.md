@@ -54,7 +54,7 @@ location ~ \.json\.gz$ {
 
 ## Verify after deploy
 
-1. Open the site: the Atlas loads on Lotus with a non-empty heatmap and an evidence chip like
-   "Shear n = X/Y rounds, M matches".
+1. Open the site: the Atlas loads on the demo opponent (FlyQuest Red) on Haven, with a non-empty
+   heatmap and an evidence chip in the form "n = X/Y rounds, M matches".
 2. Switch to Op Profiler, Report, Counter plan, Self-scout: all five views render from local data.
 3. Reload with the network disabled after the first load: the app keeps working offline.
