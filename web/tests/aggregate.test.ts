@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   aggregateCube,
+  computeDenominator,
   filterFingerprints,
+  formatDenominatorLabel,
   formatFingerprintShare,
+  hasUnreflectedDenominatorFilters,
+  resolveDenominator,
   timeBucketMatches,
   type AggregationFilters,
 } from '../src/data/aggregate';
@@ -145,5 +149,81 @@ describe('time bucket window matching', () => {
     expect(timeBucketMatches('0-10', 0, 20)).toBe(true);
     expect(timeBucketMatches('80-90', 85, 100)).toBe(true);
     expect(timeBucketMatches('80-90', 90, 100)).toBe(false);
+  });
+});
+
+describe('denominator resolution and honest labels', () => {
+  const margins = SYNTHETIC_TEAM_MAP.margins;
+
+  it('uses exact margins at the deepest matching key', () => {
+    expect(resolveDenominator(margins, 'defender', 'all', [])).toEqual({
+      rounds: 22,
+      basis: 'defender rounds',
+      notes: [],
+    });
+    expect(resolveDenominator(margins, 'defender', 'pre', [])).toEqual({
+      rounds: 22,
+      basis: 'pre-plant defender rounds',
+      notes: [],
+    });
+    expect(resolveDenominator(margins, 'all', 'post', [])).toEqual({
+      rounds: 22,
+      basis: 'post-plant rounds',
+      notes: [],
+    });
+    expect(resolveDenominator(margins, 'all', 'all', ['eco', 'half'])).toEqual({
+      rounds: 20,
+      basis: 'eco+half rounds',
+      notes: [],
+    });
+    expect(resolveDenominator(margins, 'all', 'all', ['pistol', 'eco', 'half', 'full'])).toEqual({
+      rounds: 44,
+      basis: 'all rounds',
+      notes: [],
+    });
+  });
+
+  it('never invents a scaled estimate for side plus round-type cross-tabs', () => {
+    const res = resolveDenominator(margins, 'defender', 'all', ['eco']);
+    expect(res.rounds).toBe(22);
+    expect(res.basis).toBe('defender rounds');
+    expect(res.notes).toEqual(['round-type']);
+    expect(computeDenominator(margins, 'defender', 'all', ['eco'])).toBe(22);
+
+    const preEco = resolveDenominator(margins, 'defender', 'pre', ['eco']);
+    expect(preEco.rounds).toBe(22);
+    expect(preEco.notes).toEqual(['round-type']);
+  });
+
+  it('declares broadened bases when a margin key is missing', () => {
+    const noPhase = { ...margins, by_side_phase: {} };
+    const res = resolveDenominator(noPhase, 'defender', 'pre', []);
+    expect(res.rounds).toBe(22);
+    expect(res.basis).toBe('defender rounds');
+    expect(res.notes).toEqual(['phase']);
+
+    const noSide = { ...margins, by_side: {}, by_side_phase: {} };
+    const total = resolveDenominator(noSide, 'defender', 'pre', []);
+    expect(total.rounds).toBe(44);
+    expect(total.basis).toBe('all rounds');
+    expect(total.notes).toEqual([]);
+  });
+
+  it('labels name the basis and flag unreflected filters', () => {
+    expect(
+      formatDenominatorLabel({ basis: 'defender rounds', notes: ['round-type'] }, 'Haven', true),
+    ).toBe('defender rounds on Haven (before round-type, player/time filters)');
+    expect(formatDenominatorLabel({ basis: 'defender rounds', notes: [] }, 'Haven', false)).toBe(
+      'defender rounds on Haven',
+    );
+
+    expect(hasUnreflectedDenominatorFilters(BASE_FILTERS)).toBe(false);
+    expect(hasUnreflectedDenominatorFilters({ ...BASE_FILTERS, tMin: 20 })).toBe(true);
+    expect(hasUnreflectedDenominatorFilters({ ...BASE_FILTERS, playerId: 'p1' })).toBe(true);
+    expect(hasUnreflectedDenominatorFilters({ ...BASE_FILTERS, opponent: '100' })).toBe(true);
+
+    const res = aggregateCube(SYNTHETIC_TEAM_MAP, BASE_FILTERS);
+    expect(res.denomBasis).toBe('defender rounds');
+    expect(res.denomNotes).toEqual([]);
   });
 });

@@ -66,6 +66,8 @@ export interface AggregationResult {
   readonly lowSampleSummaries: readonly LowSampleSummary[];
   readonly chipAbility: ChipAbility | null;
   readonly denomRounds: number;
+  readonly denomBasis: string;
+  readonly denomNotes: readonly string[];
   readonly contributingRounds: number;
   readonly nMatches: number;
   readonly patches: readonly string[];
@@ -136,41 +138,118 @@ function groupMatchesFilters(group: CubeGroup, filters: AggregationFilters): boo
   return true;
 }
 
+export interface DenominatorResolution {
+  readonly rounds: number;
+  readonly basis: string;
+  readonly notes: readonly string[];
+}
+
+const CANONICAL_ROUND_TYPES: readonly RoundType[] = ['pistol', 'eco', 'half', 'full'];
+
+function phaseWord(phase: PhaseFilter): string {
+  return phase === 'pre' ? 'pre-plant' : 'post-plant';
+}
+
+export function resolveDenominator(
+  margins: CubeMargins,
+  side: SideFilter,
+  phase: PhaseFilter,
+  roundTypes: readonly RoundType[],
+): DenominatorResolution {
+  const notes: string[] = [];
+  let rounds = margins.total_rounds;
+  let basis = 'all rounds';
+
+  if (side !== 'all' && phase !== 'all') {
+    const exact = margins.by_side_phase[`${side}:${phase}`];
+    if (exact !== undefined) {
+      rounds = exact;
+      basis = `${phaseWord(phase)} ${side} rounds`;
+    } else {
+      const sideOnly = margins.by_side[side];
+      if (sideOnly !== undefined) {
+        rounds = sideOnly;
+        basis = `${side} rounds`;
+        notes.push('phase');
+      }
+    }
+  } else if (side !== 'all') {
+    const sideOnly = margins.by_side[side];
+    if (sideOnly !== undefined) {
+      rounds = sideOnly;
+      basis = `${side} rounds`;
+    }
+  } else if (phase !== 'all') {
+    const atk = margins.by_side_phase[`attacker:${phase}`];
+    const def = margins.by_side_phase[`defender:${phase}`];
+    if (atk !== undefined && def !== undefined) {
+      rounds = atk + def;
+      basis = `${phaseWord(phase)} rounds`;
+    }
+  }
+
+  const activeRoundTypes = CANONICAL_ROUND_TYPES.filter((rt) => roundTypes.includes(rt));
+  if (activeRoundTypes.length > 0 && activeRoundTypes.length < 4) {
+    if (side === 'all' && phase === 'all') {
+      let sum = 0;
+      let complete = true;
+      for (const rt of activeRoundTypes) {
+        const v = margins.by_round_type[rt];
+        if (v === undefined) {
+          complete = false;
+          break;
+        }
+        sum += v;
+      }
+      if (complete) {
+        return { rounds: sum, basis: `${activeRoundTypes.join('+')} rounds`, notes };
+      }
+      notes.push('round-type');
+    } else {
+      notes.push('round-type');
+    }
+  }
+
+  return { rounds, basis, notes };
+}
+
 export function computeDenominator(
   margins: CubeMargins,
   side: SideFilter,
   phase: PhaseFilter,
   roundTypes: readonly RoundType[],
 ): number {
-  let sidePhaseDenom = margins.total_rounds;
-  if (side !== 'all' && phase !== 'all') {
-    const key = `${side}:${phase}`;
-    sidePhaseDenom = margins.by_side_phase[key] ?? margins.by_side[side] ?? margins.total_rounds;
-  } else if (side !== 'all') {
-    sidePhaseDenom = margins.by_side[side] ?? margins.total_rounds;
-  } else if (phase !== 'all') {
-    const atk = margins.by_side_phase[`attacker:${phase}`] ?? 0;
-    const def = margins.by_side_phase[`defender:${phase}`] ?? 0;
-    const sum = atk + def;
-    sidePhaseDenom = sum > 0 ? sum : margins.total_rounds;
-  }
+  return resolveDenominator(margins, side, phase, roundTypes).rounds;
+}
 
-  if (roundTypes.length === 0 || roundTypes.length === 4) {
-    return sidePhaseDenom;
-  }
+export function hasUnreflectedDenominatorFilters(
+  filters: Pick<
+    AggregationFilters,
+    'tMin' | 'tMax' | 'playerId' | 'agent' | 'patch' | 'event' | 'year' | 'opponent'
+  >,
+): boolean {
+  return (
+    Boolean(
+      filters.playerId ||
+        filters.agent ||
+        filters.patch ||
+        filters.event ||
+        filters.year ||
+        filters.opponent,
+    ) ||
+    filters.tMin > 0 ||
+    filters.tMax < 100
+  );
+}
 
-  let rtSum = 0;
-  for (const rt of roundTypes) {
-    rtSum += margins.by_round_type[rt] ?? 0;
-  }
-  if (side === 'all' && phase === 'all') {
-    return rtSum;
-  }
-  if (margins.total_rounds <= 0) {
-    return Math.min(sidePhaseDenom, rtSum);
-  }
-  const scaled = Math.round(rtSum * (sidePhaseDenom / margins.total_rounds));
-  return Math.max(0, Math.min(sidePhaseDenom, scaled));
+export function formatDenominatorLabel(
+  resolution: Pick<DenominatorResolution, 'basis' | 'notes'>,
+  mapName: string,
+  beforePlayerTime: boolean,
+): string {
+  const notes = beforePlayerTime ? [...resolution.notes, 'player/time'] : resolution.notes;
+  const suffix = notes.length > 0 ? ` (before ${notes.join(', ')} filters)` : '';
+  return `${resolution.basis} on ${mapName}${suffix}`;
 }
 
 export function aggregateCube(bundle: TeamMapBundle, filters: AggregationFilters): AggregationResult {
@@ -293,7 +372,7 @@ export function aggregateCube(bundle: TeamMapBundle, filters: AggregationFilters
 
   cells.sort((a, b) => b.weightSum - a.weightSum || a.key.localeCompare(b.key));
 
-  const denomRounds = computeDenominator(bundle.margins, filters.side, filters.phase, filters.roundTypes);
+  const denom = resolveDenominator(bundle.margins, filters.side, filters.phase, filters.roundTypes);
   const nMatches = includedGroupCount > 0 ? Math.min(bundle.margins.total_matches, maxMatches) : 0;
   const patches = Array.from(patchSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const events = Array.from(eventSet).sort();
@@ -325,7 +404,9 @@ export function aggregateCube(bundle: TeamMapBundle, filters: AggregationFilters
     excludedLowSampleAbilityCount: gatedAbilities.size,
     lowSampleSummaries,
     chipAbility,
-    denomRounds,
+    denomRounds: denom.rounds,
+    denomBasis: denom.basis,
+    denomNotes: denom.notes,
     contributingRounds,
     nMatches,
     patches,

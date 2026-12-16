@@ -13,6 +13,8 @@ import {
   aggregateCube,
   extractBundleFacets,
   filterFingerprints,
+  formatDenominatorLabel,
+  hasUnreflectedDenominatorFilters,
   type AggregatedCell,
   type BundleFacetOptions,
 } from '../data/aggregate';
@@ -91,14 +93,20 @@ export function Atlas({
   const drawRectRef = useRef<DrawRect>(computeDrawRect(640, 640, 20));
 
   useEffect(() => {
-    if (!filters.teamId || !filters.map) return;
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(null);
     setSelectedFpKey(null);
     setHoveredCell(null);
     setPinnedCellKey(null);
     setFocusedCellKey(null);
+    setMapBundle(null);
+    setTeamBundle(null);
+    if (!filters.teamId || !filters.map) {
+      setLoading(false);
+      setLoadError(null);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
 
     Promise.all([loadMapBundle(filters.map), loadTeamMapBundle(filters.teamId, filters.map)])
       .then(([mb, tb]) => {
@@ -149,6 +157,20 @@ export function Atlas({
     () => (teamBundle !== null ? filterFingerprints(teamBundle, filters) : []),
     [teamBundle, filters],
   );
+
+  const denomLabel = useMemo(
+    () =>
+      aggregation !== null
+        ? formatDenominatorLabel(
+            { basis: aggregation.denomBasis, notes: aggregation.denomNotes },
+            capitalize(filters.map),
+            hasUnreflectedDenominatorFilters(filters),
+          )
+        : 'rounds',
+    [aggregation, filters],
+  );
+
+  const noSelection = !filters.teamId || !filters.map;
 
   const selectedFingerprint = useMemo(() => {
     if (selectedFpKey === null) return null;
@@ -277,7 +299,7 @@ export function Atlas({
 
   const liveAnnouncement =
     activeCell !== null && aggregation !== null
-      ? `Cell at (${Math.round(activeCell.cx)}, ${Math.round(activeCell.cy)}) cm: n=${activeCell.n}, weight=${activeCell.weightSum.toFixed(2)}, ${activeCell.n} casts across ${aggregation.denomRounds} filtered rounds.`
+      ? `Cell at (${Math.round(activeCell.cx)}, ${Math.round(activeCell.cy)}) cm: n=${activeCell.n}, weight=${activeCell.weightSum.toFixed(2)}, ${activeCell.n} casts across ${aggregation.denomRounds} ${denomLabel}.`
       : '';
 
   return (
@@ -317,6 +339,7 @@ export function Atlas({
               }
               nRounds={aggregation.chipAbility?.nRounds ?? 0}
               denomRounds={aggregation.denomRounds}
+              denomLabel={denomLabel}
               nMatches={aggregation.chipAbility?.nMatches ?? 0}
               minSample={filters.minSample}
               patches={aggregation.patches}
@@ -346,6 +369,10 @@ export function Atlas({
               />
 
               {loading ? <div className="canvas-overlay">Loading aggregates...</div> : null}
+
+              {noSelection ? (
+                <div className="canvas-overlay">Select a team and a map to load aggregates.</div>
+              ) : null}
 
               {!loading && aggregation !== null && aggregation.cells.length === 0 ? (
                 <div className="canvas-overlay">
@@ -389,7 +416,7 @@ export function Atlas({
                     <strong>{activeCell.weightSum.toFixed(2)}</strong>
                   </div>
                   <div className="tooltip-row">
-                    <span>Casts across filtered rounds</span>
+                    <span>Casts across {denomLabel}</span>
                     <strong>
                       {activeCell.n} casts / {aggregation.denomRounds} rounds
                     </strong>

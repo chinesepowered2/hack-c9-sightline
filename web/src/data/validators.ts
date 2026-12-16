@@ -4,6 +4,7 @@ import type {
   Bounds,
   Callout,
   CounterCard,
+  CounterCardKind,
   CubeCell,
   CubeGroup,
   CubeMargins,
@@ -644,19 +645,47 @@ export function validateTeamPistolProfile(raw: unknown): TeamPistolProfile {
   };
 }
 
+function validateCounterCardKind(value: unknown, path: string): CounterCardKind {
+  const kind = expectString(value, path);
+  if (kind === 'op_setup_window' || kind === 'trap_setup' || kind === 'pistol_pattern') {
+    return kind;
+  }
+  throw new SchemaError(path, `unknown counter card kind "${kind}"`);
+}
+
+function expectCount(value: unknown, path: string): number {
+  const n = expectNumber(value, path);
+  if (!Number.isInteger(n) || n < 0) {
+    throw new SchemaError(path, `expected non-negative integer, got ${n}`);
+  }
+  return n;
+}
+
 function validateCounterCard(value: unknown, path: string): CounterCard {
   const rec = expectRecord(value, path);
+  const support = expectNumber(rec['support'], `${path}.support`);
+  if (support < 0 || support > 1) {
+    throw new SchemaError(`${path}.support`, `expected ratio in [0, 1], got ${support}`);
+  }
+  const numerator = expectCount(rec['numerator'], `${path}.numerator`);
+  const denominator = expectCount(rec['denominator'], `${path}.denominator`);
+  if (numerator > denominator) {
+    throw new SchemaError(
+      `${path}.numerator`,
+      `numerator ${numerator} exceeds denominator ${denominator}`,
+    );
+  }
   return {
     id: expectString(rec['id'], `${path}.id`),
-    kind: expectString(rec['kind'], `${path}.kind`),
+    kind: validateCounterCardKind(rec['kind'], `${path}.kind`),
     map: expectString(rec['map'], `${path}.map`),
     side: validateSide(rec['side'], `${path}.side`),
     title: expectString(rec['title'], `${path}.title`),
     text: expectString(rec['text'], `${path}.text`),
-    support: expectNumber(rec['support'], `${path}.support`),
-    numerator: expectNumber(rec['numerator'], `${path}.numerator`),
-    denominator: expectNumber(rec['denominator'], `${path}.denominator`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    support,
+    numerator,
+    denominator,
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
     patches: expectStringArray(rec['patches'], `${path}.patches`),
     callout: expectNullableString(rec['callout'], `${path}.callout`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
@@ -670,7 +699,7 @@ export function validateTeamCounterPlan(raw: unknown): TeamCounterPlan {
     team_id: expectString(rec['team_id'], 'counter.team_id'),
     team_name: expectString(rec['team_name'], 'counter.team_name'),
     min_support: expectNumber(rec['min_support'], 'counter.min_support'),
-    min_rounds: expectNumber(rec['min_rounds'], 'counter.min_rounds'),
+    min_rounds: expectCount(rec['min_rounds'], 'counter.min_rounds'),
     cards: cardsArr.map((item, idx) => validateCounterCard(item, `counter.cards[${idx}]`)),
   };
 }

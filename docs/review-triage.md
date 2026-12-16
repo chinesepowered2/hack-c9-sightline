@@ -35,14 +35,14 @@ conductor reproduced the claim in code or data, not that the reviewer asserted i
 | Data policy said "cells hold counts only" while density ships log-normalized rasters; grid sizes quoted 64/128 as mandatory (analysis 11, 2 wording) | Fixed M7: policy wording matches exactly what ships (48/96 bins, weights, gzip), test not weakened |
 | Demo opponent and per-team map play counts not exported (web-data 12, 13) | Fixed M9: manifest.demo = FlyQuest Red (52324) with basis string, per-team map_rounds (FQR: haven 271, lotus 182); defaults wire up in M10 |
 | Counter card kind 'op_early' never matches pipeline kinds (web-data 1) | Fixed M8: parser follows the real templates, dead kind removed |
-| Web counter filter ignored min_rounds and low_sample (web-data 8) | Task 10 |
+| Web counter filter ignored min_rounds and low_sample (web-data 8) | Fixed M10: plan min_rounds/min_support enforced, low_sample cards dropped, validator checks support range and numerator <= denominator |
 | Op headline gated on stretches, not rounds (web-data 9) | Fixed M8: window and callout round gates in formatOpHeadline |
 | OpProfiler badge showed stretches over a rounds denominator (web-ui 1) | Fixed M8: cluster labels and canvas bubbles quote rounds over rounds |
-| Stale bundles/plans rendered under new team/map headings; Report printed zeros while loading (web-ui 2-7) | Task 10: clear on load, gate print, honest loading states |
-| Per-player Op rows and Report windows/cards missing Low sample badges (web-ui 8, 10) | Task 10 |
-| SelfScout badge rendered n = X/X; entropy null announced as 0 (web-ui 9, 16) | Task 10 |
-| Denominator labeled "filtered rounds" for dimensions margins do not reflect; scaled estimate invented (web-data 2) | Task 10: name the exact basis, drop the estimate |
-| Counter slider unclamped; map "all" message; stuck loading on empty selection (web-ui 20-22) | Task 10 |
+| Stale bundles/plans rendered under new team/map headings; Report printed zeros while loading (web-ui 2-7) | Fixed M10: all five views clear state at effect start, error panels replace content, Print disabled while loading/errored, explicit loading lines |
+| Per-player Op rows and Report windows/cards missing Low sample badges (web-ui 8, 10) | Fixed M10: per-player buy cells and Report windows/cards carry badges, window denominators named |
+| SelfScout badge rendered n = X/X; entropy null announced as 0 (web-ui 9, 16) | Fixed M10: single "n rounds, m matches" chip (map_rounds has no side split), meter omits aria-valuenow and says not available |
+| Denominator labeled "filtered rounds" for dimensions margins do not reflect; scaled estimate invented (web-data 2) | Fixed M10: resolveDenominator uses only exact margins, names the basis ("defender rounds on Haven"), appends "(before ... filters)" when broader; scaled estimate deleted |
+| Counter slider unclamped; map "all" message; stuck loading on empty selection (web-ui 20-22) | Fixed M10: clamp [0.60, 0.95], "all maps" wording, explicit select-a-team-and-map state |
 | Square draw rect distorted non-square map geometry (web-ui 11) | Task 11: aspect-preserving projection everywhere |
 | Ability group tables misclassified kits (web-data 10) | Task 11: corrected mapping with coverage test |
 | URL team/map unvalidated path segments; cleared lists could not encode; invalid tokens widened filters (web-data 4, 5, 14) | Task 11 |

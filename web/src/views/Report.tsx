@@ -104,8 +104,8 @@ export function Report({
   );
   const currentTeam = teamById.get(filters.teamId);
   const teamMapsOrdered = useMemo(
-    () => (currentTeam !== undefined ? sortTeamMapsByPlayCount(currentTeam, manifest) : []),
-    [currentTeam, manifest],
+    () => (currentTeam !== undefined ? sortTeamMapsByPlayCount(currentTeam) : []),
+    [currentTeam],
   );
 
   const effectiveMaps = useMemo(() => {
@@ -114,15 +114,22 @@ export function Report({
     if (validSelected.length > 0) {
       return validSelected;
     }
-    return selectDefaultReportMaps(currentTeam, manifest, 3);
-  }, [currentTeam, manifest, selectedMaps]);
+    return selectDefaultReportMaps(currentTeam, 3);
+  }, [currentTeam, selectedMaps]);
 
   const pages = useMemo(() => buildReportPages(effectiveMaps), [effectiveMaps]);
   const teamHeading = currentTeam ? formatTeamLabel(currentTeam) : filters.teamId;
   const generatedDate = manifest.generated_at.slice(0, 10);
 
   useEffect(() => {
-    if (!filters.teamId || effectiveMaps.length === 0) return;
+    setMapData({});
+    setPistolPlan(null);
+    setCounterPlan(null);
+    if (!filters.teamId || effectiveMaps.length === 0) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -271,6 +278,14 @@ export function Report({
         <button
           type="button"
           className="btn-primary"
+          disabled={loading || error !== null || pages.length === 0}
+          title={
+            loading
+              ? 'Wait for all map dossiers to finish loading before printing'
+              : error !== null
+                ? 'Fix the loading error before printing'
+                : 'Print or save the scouting report as PDF'
+          }
           onClick={() => window.print()}
         >
           Print / Save PDF
@@ -322,8 +337,12 @@ export function Report({
                 </div>
                 <div className="report-meta-block">
                   <span>
-                    Map sample: {data?.teamMap.margins.total_matches ?? 0} matches,{' '}
-                    {data?.teamMap.margins.total_rounds ?? 0} rounds
+                    Map sample:{' '}
+                    {data !== undefined
+                      ? `${data.teamMap.margins.total_matches} matches, ${data.teamMap.margins.total_rounds} rounds`
+                      : loading
+                        ? 'loading...'
+                        : 'not loaded'}
                   </span>
                   <span>
                     Team corpus: {currentTeam?.n_matches ?? 0} matches, {currentTeam?.n_rounds ?? 0} rounds
@@ -334,6 +353,12 @@ export function Report({
                   <span>Generated: {generatedDate}</span>
                 </div>
               </header>
+
+              {data === undefined ? (
+                <p className="report-empty">
+                  {loading ? 'Loading map dossier...' : 'Map dossier unavailable.'}
+                </p>
+              ) : null}
 
               {data !== undefined ? (
                 <div className="report-sections">
@@ -385,9 +410,11 @@ export function Report({
                     <div className="report-window-grid">
                       {data.opProfile.windows.map((w) => (
                         <div key={w.window} className="report-window-box">
-                          <div className="report-window-title">{w.window} s window</div>
+                          <div className="report-window-title">
+                            {w.window === 'freeze' ? 'Freeze time window' : `${w.window} s window`}
+                          </div>
                           <div>
-                            n={w.n_stretches} stretches ({w.n_rounds} rounds, mean hold{' '}
+                            n={w.n_stretches} stretches (window n={w.n_rounds} rounds, mean hold{' '}
                             {w.mean_hold_s.toFixed(1)} s)
                           </div>
                           <div>
@@ -395,6 +422,7 @@ export function Report({
                           </div>
                           <div>
                             Aggressive {w.aggressive_count} / Passive {w.passive_count}
+                            {w.n_rounds < filters.minSample || w.low_sample ? ' [Low sample]' : ''}
                           </div>
                         </div>
                       ))}
@@ -463,6 +491,7 @@ export function Report({
                               <span className="report-pattern-badge">
                                 {Math.round(card.support * 100)}% (n={card.numerator}/{card.denominator}{' '}
                                 rounds, {card.n_matches} matches)
+                                {card.low_sample ? ' [Low sample]' : ''}
                               </span>
                             </div>
                             <p>{card.text}</p>

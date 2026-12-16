@@ -2,6 +2,40 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 10: web correctness, honest denominators, data-driven defaults (conductor)
+
+- Denominators now name what they count: resolveDenominator walks only exact margins
+  (side+phase, side, phase, round-type when side/phase are "all") and the invented scaled
+  estimate for cross-tabs is deleted. The Atlas chip reads "n = 88/141 defender rounds on
+  Haven" and appends "(before player/time filters)" or "(before round-type filters)" whenever
+  an active filter is not reflected in the margin. Tests pin every branch.
+- Demo defaults come from the manifest: the opponent is manifest.demo.opponent_team_id
+  (52324 only as a named last-resort fallback) and every view's default map is the team's
+  most-played map by its own map_rounds. FQR now opens on Haven (271 rounds), not the
+  corpus-wide pick; Report's default three pages follow the same ordering.
+- Counter cards: typed kind union validated at the boundary (op_setup_window, trap_setup,
+  pistol_pattern), support must be in [0,1] with integer numerator <= denominator, the web
+  filter enforces plan min_rounds and drops low_sample cards (a 0.8-support 3-round card is
+  now provably filtered), slider clamps to [0.60, 0.95], empty state says "all maps".
+- No stale data anywhere: all five views clear loaded state at effect start, error panels
+  replace content, Report disables Print while loading or errored and prints "loading..."
+  instead of zero placeholders, empty team/map selection shows an explicit prompt instead
+  of a spinner forever. Self-scout shows loading lines for gauge and habits.
+- Honesty details: the Op Profiler toolbar badge says "n = X stretches over Y rounds" (never
+  stretches presented as rounds), per-player buy cells and Report windows/cards carry Low
+  sample badges, the self-scout chip dropped the fake n = X/X self-fraction for a single
+  "n rounds, m matches" count, and a null entropy announces "not available" to screen
+  readers instead of 0.
+- E2E extended: the Op headline may only claim a tendency with >= 10 rounds, and the
+  self-scout chip is asserted to carry no X/X self-fraction. Fixture updates disclosed:
+  the below-floor sample card now uses a real kind ('op_early' was dead), default-report-map
+  expectations follow team map_rounds (['lotus','pearl','bind'] in the fixture).
+- Verified: tsc clean, vitest 43/43 (10 new: denominator resolution/labels, counter gates,
+  kind/ratio validator rejections, demo default and team-based map pick), Playwright pass,
+  browser checks of the Haven default, the "(before player/time filters)" suffix at tMin=20,
+  and the single-count self-scout chip. Web-only milestone: pipeline untouched, export
+  unchanged, policy test still PASS from M9.
+
 ## 2026-12-16 Milestone 9: freeze window, honest late bucket, strict validation, demo facts (conductor)
 
 - Round-time casts past 100 s land in an open "90+" bucket instead of being clamped into 90-100;

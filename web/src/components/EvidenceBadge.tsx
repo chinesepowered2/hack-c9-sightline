@@ -1,6 +1,7 @@
 export interface EvidenceBadgeProps {
   readonly nRounds: number;
-  readonly denomRounds: number;
+  readonly denomRounds?: number;
+  readonly denomLabel?: string;
   readonly nMatches: number;
   readonly minSample: number;
   readonly patches?: readonly string[];
@@ -17,21 +18,26 @@ export function formatPatchRange(patches: readonly string[]): string {
 export function EvidenceBadge({
   nRounds,
   denomRounds,
+  denomLabel,
   nMatches,
   minSample,
   patches = [],
   lowSampleOverride,
   label,
 }: EvidenceBadgeProps) {
-  const isLow = lowSampleOverride ?? (nRounds < minSample || denomRounds < minSample);
+  const isLow = lowSampleOverride ?? (nRounds < minSample || (denomRounds ?? nRounds) < minSample);
   const patchText = formatPatchRange(patches);
   const matchWord = nMatches === 1 ? 'match' : 'matches';
+  const countsText =
+    denomRounds !== undefined
+      ? `n = ${nRounds}/${denomRounds} ${denomLabel ?? 'rounds'}`
+      : `n = ${nRounds} rounds`;
 
   return (
     <div className="evidence-badge" role="status">
       {label ? <span className="evidence-label">{label}</span> : null}
       <span className="evidence-counts">
-        n = {nRounds}/{denomRounds} rounds, {nMatches} {matchWord}
+        {countsText}, {nMatches} {matchWord}
       </span>
       {patchText ? <span className="evidence-patches">{patchText}</span> : null}
       {isLow ? (

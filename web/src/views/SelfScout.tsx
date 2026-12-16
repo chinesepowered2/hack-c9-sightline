@@ -72,7 +72,12 @@ export function SelfScout({
         : filters.map;
 
   useEffect(() => {
-    if (!activeTeamId) return;
+    setProfile(null);
+    if (!activeTeamId) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -104,10 +109,9 @@ export function SelfScout({
     [sideData],
   );
 
+  const entropyNorm = sideData?.entropy_norm ?? null;
   const entropyPct =
-    sideData !== undefined && sideData.entropy_norm !== null
-      ? Math.round(Math.max(0, Math.min(1, sideData.entropy_norm)) * 100)
-      : 0;
+    entropyNorm !== null ? Math.round(Math.max(0, Math.min(1, entropyNorm)) * 100) : 0;
 
   const atlasFilters: FilterState = useMemo(
     () => ({
@@ -203,7 +207,6 @@ export function SelfScout({
         {sideData !== undefined ? (
           <EvidenceBadge
             nRounds={sideData.n_rounds}
-            denomRounds={sideData.n_rounds}
             nMatches={sideData.n_matches}
             minSample={filters.minSample}
             lowSampleOverride={sideData.n_rounds < filters.minSample || sideData.low_sample}
@@ -241,6 +244,8 @@ export function SelfScout({
 
           {loading ? (
             <p className="empty-note">Loading predictability score...</p>
+          ) : error !== null ? (
+            <p className="empty-note">Predictability score unavailable: loading failed.</p>
           ) : (
             <div className="entropy-card" title={ENTROPY_FORMULA_TOOLTIP}>
               <div className="entropy-score-row">
@@ -263,7 +268,8 @@ export function SelfScout({
                 aria-label="Normalized setup entropy"
                 aria-valuemin={0}
                 aria-valuemax={1}
-                aria-valuenow={sideData?.entropy_norm ?? 0}
+                aria-valuenow={entropyNorm ?? undefined}
+                aria-valuetext={entropyNorm === null ? 'not available' : entropyNorm.toFixed(3)}
               >
                 <div className="entropy-gauge-fill" style={{ width: `${entropyPct}%` }} />
                 <span className="entropy-tick" style={{ left: '35%' }} aria-hidden="true" />
@@ -293,7 +299,11 @@ export function SelfScout({
             <span className="panel-sub">Highest-share recurring setups opponents can prep against</span>
           </div>
 
-          {!loading && (sideData?.top_readable_habits.length ?? 0) === 0 ? (
+          {loading ? (
+            <p className="empty-note">Loading readable habits...</p>
+          ) : error !== null ? (
+            <p className="empty-note">Readable habits unavailable: loading failed.</p>
+          ) : (sideData?.top_readable_habits.length ?? 0) === 0 ? (
             <p className="empty-note">
               No recurring setup clusters (support &gt;= 4) recorded on {capitalize(activeMap)}{' '}
               {selfScoutSide}.

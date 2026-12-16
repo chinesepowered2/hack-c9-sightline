@@ -196,8 +196,8 @@ describe('Report page-split and default map selection', () => {
     };
 
     const team = manifestWithFourMaps.teams[0]!;
-    const defaults = selectDefaultReportMaps(team, manifestWithFourMaps, 3);
-    expect(defaults).toEqual(['haven', 'bind', 'pearl']);
+    const defaults = selectDefaultReportMaps(team, 3);
+    expect(defaults).toEqual(['lotus', 'pearl', 'bind']);
 
     const pages = buildReportPages(['haven', 'bind', 'haven', 'pearl']);
     expect(pages).toEqual([
@@ -242,7 +242,7 @@ describe('Counter card filtering, sorting, and grouping', () => {
     },
     {
       id: 'c3',
-      kind: 'op_early',
+      kind: 'op_setup_window',
       map: 'haven',
       side: 'defender',
       title: 'Op early A long (55%)',
@@ -258,10 +258,18 @@ describe('Counter card filtering, sorting, and grouping', () => {
   ];
 
   it('enforces >= 60% floor, filters by map, sorts by support desc, and parses suggested answer', () => {
-    const allFiltered = filterAndSortCounterCards(sampleCards, { map: 'all', minSupport: 0.4 });
+    const allFiltered = filterAndSortCounterCards(sampleCards, {
+      map: 'all',
+      minSupport: 0.4,
+      minRounds: 10,
+    });
     expect(allFiltered.map((c) => c.id)).toEqual(['c2', 'c1']);
 
-    const havenOnly = filterAndSortCounterCards(sampleCards, { map: 'haven', minSupport: 0.8 });
+    const havenOnly = filterAndSortCounterCards(sampleCards, {
+      map: 'haven',
+      minSupport: 0.8,
+      minRounds: 10,
+    });
     expect(havenOnly.map((c) => c.id)).toEqual(['c2']);
 
     const grouped = groupCounterCardsByMap(allFiltered);
@@ -316,6 +324,48 @@ describe('Counter card filtering, sorting, and grouping', () => {
     const p = parseCounterCardDetails(pistol);
     expect(p.suggestedAnswer).toBe('default slower and clear retake utility.');
     expect(p.conditionText).toContain('9/14 rounds');
+  });
+});
+
+describe('Counter card round and low-sample gates', () => {
+  const gateCard: CounterCard = {
+    id: 'g1',
+    kind: 'trap_setup',
+    map: 'haven',
+    side: 'defender',
+    title: 'Tiny sample turret (80%)',
+    text: 'Clear Mid turret (80%: 2/3 defender rounds); utility answer: Sova Shock Bolt.',
+    support: 0.8,
+    numerator: 2,
+    denominator: 3,
+    n_matches: 1,
+    patches: ['12.11'],
+    callout: 'Mid',
+    low_sample: false,
+  };
+
+  it('filters out support 0.8 with denominator 3 under a 10-round gate', () => {
+    const kept = filterAndSortCounterCards([gateCard], { map: 'all', minSupport: 0.6, minRounds: 10 });
+    expect(kept).toHaveLength(0);
+  });
+
+  it('filters out low_sample cards even with high support and rounds', () => {
+    const flagged: CounterCard = { ...gateCard, id: 'g2', support: 0.9, numerator: 18, denominator: 20, low_sample: true };
+    const kept = filterAndSortCounterCards([flagged], { map: 'all', minSupport: 0.6, minRounds: 10 });
+    expect(kept).toHaveLength(0);
+  });
+
+  it('honors a stricter plan min_support over the requested slider value', () => {
+    const okCard: CounterCard = { ...gateCard, id: 'g3', support: 0.8, numerator: 16, denominator: 20 };
+    const kept = filterAndSortCounterCards([okCard], {
+      map: 'all',
+      minSupport: 0.6,
+      minRounds: 10,
+      planMinSupport: 0.9,
+    });
+    expect(kept).toHaveLength(0);
+    const keptDefault = filterAndSortCounterCards([okCard], { map: 'all', minSupport: 0.6, minRounds: 10 });
+    expect(keptDefault.map((c) => c.id)).toEqual(['g3']);
   });
 });
 
@@ -408,5 +458,51 @@ describe('Additional schema validators', () => {
     expect(selfscout.seasons).toEqual(['2026']);
 
     expect(() => validateOpMapProfile({ team_id: 123 })).toThrow(SchemaError);
+  });
+
+  it('enforces counter card kind union and ratio invariants', () => {
+    const rawCard = {
+      id: 'k1',
+      kind: 'trap_setup',
+      map: 'haven',
+      side: 'defender',
+      title: 'Clear Mid alarmbot (92%)',
+      text: 'Clear Mid alarmbot (92%: 11/12 defender rounds); utility answer: Raze Paint Shells.',
+      support: 0.917,
+      numerator: 11,
+      denominator: 12,
+      n_matches: 2,
+      patches: ['12.11'],
+      callout: 'Mid',
+      low_sample: false,
+    };
+    const rawPlan = {
+      team_id: '52324',
+      team_name: 'FlyQuest Red',
+      min_support: 0.6,
+      min_rounds: 10,
+      cards: [rawCard],
+    };
+    expect(validateTeamCounterPlan(rawPlan).cards[0]?.kind).toBe('trap_setup');
+
+    expect(() =>
+      validateTeamCounterPlan({ ...rawPlan, cards: [{ ...rawCard, kind: 'op_early' }] }),
+    ).toThrow(SchemaError);
+    expect(() =>
+      validateTeamCounterPlan({ ...rawPlan, cards: [{ ...rawCard, support: 1.2 }] }),
+    ).toThrow(SchemaError);
+    expect(() =>
+      validateTeamCounterPlan({ ...rawPlan, cards: [{ ...rawCard, support: -0.1 }] }),
+    ).toThrow(SchemaError);
+    expect(() =>
+      validateTeamCounterPlan({ ...rawPlan, cards: [{ ...rawCard, numerator: 13 }] }),
+    ).toThrow(SchemaError);
+    expect(() =>
+      validateTeamCounterPlan({ ...rawPlan, cards: [{ ...rawCard, denominator: -1 }] }),
+    ).toThrow(SchemaError);
+    expect(() =>
+      validateTeamCounterPlan({ ...rawPlan, cards: [{ ...rawCard, denominator: 2.5 }] }),
+    ).toThrow(SchemaError);
+    expect(() => validateTeamCounterPlan({ ...rawPlan, min_rounds: 1.5 })).toThrow(SchemaError);
   });
 });

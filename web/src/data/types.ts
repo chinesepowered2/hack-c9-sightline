@@ -308,9 +308,11 @@ export interface TeamPistolProfile {
   readonly maps: Readonly<Record<string, PistolMapProfile>>;
 }
 
+export type CounterCardKind = 'op_setup_window' | 'trap_setup' | 'pistol_pattern';
+
 export interface CounterCard {
   readonly id: string;
-  readonly kind: string;
+  readonly kind: CounterCardKind;
   readonly map: string;
   readonly side: SideValue;
   readonly title: string;

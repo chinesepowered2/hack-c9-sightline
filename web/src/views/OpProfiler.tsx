@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { EvidenceBadge } from '../components/EvidenceBadge';
 import { formatOpHeadline } from '../data/analysis';
 import { loadMapBundle, loadOpMapProfile } from '../data/loaders';
 import type {
@@ -113,11 +112,17 @@ export function OpProfiler({
   const teamHeading = currentTeam ? formatTeamLabel(currentTeam) : filters.teamId;
 
   useEffect(() => {
-    if (!filters.teamId || !filters.map) return;
+    setSelectedClusterIdx(null);
+    setMapBundle(null);
+    setProfile(null);
+    if (!filters.teamId || !filters.map) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
-    setSelectedClusterIdx(null);
 
     Promise.all([loadMapBundle(filters.map), loadOpMapProfile(filters.teamId, filters.map)])
       .then(([mb, op]) => {
@@ -289,13 +294,21 @@ export function OpProfiler({
         </div>
 
         {profile !== null ? (
-          <EvidenceBadge
-            nRounds={profile.merged_stretches}
-            denomRounds={totalMapRounds}
-            nMatches={maxMatches}
-            minSample={filters.minSample}
-            label="Op stretches"
-          />
+          <div className="evidence-badge" role="status">
+            <span className="evidence-label">Op stretches</span>
+            <span className="evidence-counts">
+              n = {profile.merged_stretches} stretches over {totalMapRounds} rounds, {maxMatches}{' '}
+              {maxMatches === 1 ? 'match' : 'matches'}
+            </span>
+            {totalMapRounds < filters.minSample ? (
+              <span
+                className="badge-low-sample"
+                title={`Below minimum sample threshold (${filters.minSample} rounds)`}
+              >
+                Low sample (&lt;{filters.minSample})
+              </span>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
@@ -553,6 +566,7 @@ export function OpProfiler({
                           }
                           const opPct = Math.round(stat.operator_rate * 100);
                           const odinPct = Math.round(stat.odin_rate * 100);
+                          const isLow = stat.n_rounds < filters.minSample || stat.low_sample;
                           return (
                             <td key={rt}>
                               <div className="rate-cell">
@@ -576,6 +590,7 @@ export function OpProfiler({
                                     Odin {stat.odin_rounds}/{stat.n_rounds} ({odinPct}%)
                                   </span>
                                 ) : null}
+                                {isLow ? <span className="badge-low-sample">Low sample</span> : null}
                               </div>
                             </td>
                           );

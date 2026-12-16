@@ -51,7 +51,12 @@ export function Counter({
   const teamHeading = currentTeam ? formatTeamLabel(currentTeam) : filters.teamId;
 
   useEffect(() => {
-    if (!filters.teamId) return;
+    setPlan(null);
+    if (!filters.teamId) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -83,7 +88,7 @@ export function Counter({
     return Array.from(set).sort();
   }, [currentTeam, plan]);
 
-  const effectiveMinSupport = Math.max(COUNTER_SUPPORT_FLOOR, minSupport);
+  const effectiveMinSupport = Math.min(0.95, Math.max(COUNTER_SUPPORT_FLOOR, minSupport));
 
   const filteredCards = useMemo(
     () =>
@@ -91,6 +96,8 @@ export function Counter({
         ? filterAndSortCounterCards(plan.cards, {
             map: selectedMap,
             minSupport: effectiveMinSupport,
+            minRounds: plan.min_rounds,
+            planMinSupport: plan.min_support,
           })
         : [],
     [plan, selectedMap, effectiveMinSupport],
@@ -197,11 +204,13 @@ export function Counter({
 
       {loading ? <p className="empty-note">Loading counter plan cards...</p> : null}
 
-      {!loading && groupedByMap.length === 0 ? (
+      {!loading && error === null && groupedByMap.length === 0 ? (
         <div className="panel">
           <p className="empty-note">
-            No counter cards match map &quot;{selectedMap}&quot; at &gt;=
-            {Math.round(effectiveMinSupport * 100)}% support (total team cards: {plan?.cards.length ?? 0}).
+            No counter cards match{' '}
+            {selectedMap === 'all' ? 'all maps' : `map "${selectedMap}"`} at &gt;=
+            {Math.round(effectiveMinSupport * 100)}% support with n &gt;= {plan?.min_rounds ?? 10}{' '}
+            rounds (total team cards: {plan?.cards.length ?? 0}).
           </p>
         </div>
       ) : null}
@@ -225,7 +234,7 @@ export function Counter({
                 return (
                   <article key={card.id} className="counter-card" data-testid="counter-card">
                     <div className="counter-card-top">
-                      <span className="counter-kind-tag">{card.kind.replace('_', ' ')}</span>
+                      <span className="counter-kind-tag">{card.kind.replaceAll('_', ' ')}</span>
                       <span className="counter-support-pill">
                         {supportPct}% (n={card.numerator}/{card.denominator} rounds)
                       </span>

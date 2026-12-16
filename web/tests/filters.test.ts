@@ -4,6 +4,7 @@ import {
   encodeFilters,
   formatTeamLabel,
   getDefaultFilters,
+  pickMostPlayedMap,
   sortTeamsForSelector,
   type FilterState,
 } from '../src/state/filters';
@@ -29,6 +30,44 @@ describe('filter defaults and team ordering', () => {
     expect(defaults.tMax).toBe(100);
     expect(defaults.minSample).toBe(8);
     expect(defaults.includeLowSample).toBe(false);
+  });
+
+  it('takes the demo opponent from manifest.demo and falls back only when absent', () => {
+    const overridden = getDefaultFilters({
+      ...SYNTHETIC_MANIFEST,
+      demo: { opponent_team_id: '100', basis: 'test pick' },
+    });
+    expect(overridden.teamId).toBe('100');
+    expect(overridden.map).toBe('pearl');
+
+    const absent = getDefaultFilters({ ...SYNTHETIC_MANIFEST, demo: null });
+    expect(absent.teamId).toBe('52324');
+  });
+
+  it('picks the most-played map from the team map_rounds, not corpus-wide counts', () => {
+    const havenEntry = SYNTHETIC_MANIFEST.maps['haven'];
+    const ascentEntry = SYNTHETIC_MANIFEST.maps['ascent'];
+    expect(havenEntry).toBeDefined();
+    expect(ascentEntry).toBeDefined();
+    if (havenEntry === undefined || ascentEntry === undefined) return;
+    const corpusSkewed = {
+      ...SYNTHETIC_MANIFEST,
+      maps: {
+        ...SYNTHETIC_MANIFEST.maps,
+        ascent: { ...ascentEntry, n_rounds: 10000 },
+        haven: { ...havenEntry, n_rounds: 5 },
+      },
+    };
+    const team = {
+      team_id: 'x',
+      name: 'Test Team',
+      seasons: ['2026'],
+      n_matches: 4,
+      n_rounds: 100,
+      maps: ['ascent', 'haven'],
+      map_rounds: { ascent: 10, haven: 90 },
+    };
+    expect(pickMostPlayedMap(team, corpusSkewed)).toBe('haven');
   });
 });
 

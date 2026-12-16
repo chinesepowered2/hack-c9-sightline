@@ -12,13 +12,15 @@ test.describe('Sightline demo story (idea.md 2.4)', () => {
     await expect(heading).toContainText('Utility Atlas');
 
     const evidence = page.locator('.evidence-badge .evidence-counts').first();
-    await expect(evidence).toContainText(/n = \d+\/\d+ rounds/);
+    await expect(evidence).toContainText(/n = \d+\/\d+ .*rounds/);
     const chipText = (await evidence.textContent()) ?? '';
-    const chipMatch = chipText.match(/n = (\d+)\/(\d+) rounds, (\d+)/);
+    const chipMatch = chipText.match(/n = (\d+)\/(\d+) ([^,]+), (\d+)/);
     expect(chipMatch).not.toBeNull();
     if (chipMatch !== null) {
       expect(Number(chipMatch[1])).toBeGreaterThan(0);
-      expect(Number(chipMatch[3])).toBeGreaterThan(0);
+      expect(Number(chipMatch[4])).toBeGreaterThan(0);
+      expect(chipMatch[3]).toContain('defender');
+      expect(chipMatch[3]).toContain('rounds');
     }
     await expect(page.locator('.canvas-overlay')).toHaveCount(0);
 
@@ -100,6 +102,16 @@ test.describe('Sightline demo story (idea.md 2.4)', () => {
     await expect(opWindowSummary).toContainText(/\d+%/);
     await expect(opWindowSummary).toContainText(/n=\d+/);
 
+    // The Op headline may only claim a tendency with >= 10 rounds of evidence
+    const opHeadline = page.getByTestId('op-headline');
+    await expect(opHeadline).toBeVisible();
+    const headlineText = (await opHeadline.textContent()) ?? '';
+    const headlineN = headlineText.match(/n=(\d+) rounds/);
+    expect(headlineN).not.toBeNull();
+    if (headlineText.includes('Operator is at') && headlineN !== null) {
+      expect(Number(headlineN[1])).toBeGreaterThanOrEqual(10);
+    }
+
     const calloutRows = page.locator('.op-callout-row');
     if ((await calloutRows.count()) > 0) {
       await expect(calloutRows.first()).toContainText(/n=\d+\/\d+ rounds/);
@@ -149,6 +161,13 @@ test.describe('Sightline demo story (idea.md 2.4)', () => {
     const entropyLabel = page.getByTestId('entropy-label');
     await expect(entropyLabel).toBeVisible();
     await expect(entropyLabel).toHaveText(/readable|mixed|varied/i);
+
+    // Self-scout evidence chip must not render a fake n = X/X self-fraction
+    const ssEvidence = page.locator('.selfscout-page > .view-toolbar .evidence-counts').first();
+    await expect(ssEvidence).toBeVisible();
+    const ssChipText = (await ssEvidence.textContent()) ?? '';
+    expect(ssChipText).toMatch(/n = \d+ rounds, \d+ matches?/);
+    expect(ssChipText).not.toMatch(/n = (\d+)\/\1 rounds/);
 
     await page.screenshot({ path: `${SHOTS_DIR}/06-selfscout.png` });
 

@@ -11,7 +11,7 @@ import type {
 
 export const CLOUD9_MAIN_TEAM_ID = '79';
 export const CLOUD9_GC_TEAM_ID = '3429';
-export const DEFAULT_DEMO_OPPONENT_ID = '52324';
+export const FALLBACK_DEMO_OPPONENT_ID = '52324';
 
 export interface FilterState {
   readonly teamId: string;
@@ -78,8 +78,8 @@ export function pickMostPlayedMap(team: ManifestTeam, manifest: Manifest): strin
     return allMaps[0] ?? '';
   }
   const sorted = [...team.maps].sort((a, b) => {
-    const aRounds = manifest.maps[a]?.n_rounds ?? 0;
-    const bRounds = manifest.maps[b]?.n_rounds ?? 0;
+    const aRounds = team.map_rounds[a] ?? 0;
+    const bRounds = team.map_rounds[b] ?? 0;
     if (bRounds !== aRounds) return bRounds - aRounds;
     return a.localeCompare(b);
   });
@@ -88,9 +88,10 @@ export function pickMostPlayedMap(team: ManifestTeam, manifest: Manifest): strin
 
 export function getDefaultFilters(manifest: Manifest): FilterState {
   const sortedTeams = sortTeamsForSelector(manifest.teams);
-  const flyQuest = sortedTeams.find((t) => t.team_id === DEFAULT_DEMO_OPPONENT_ID);
+  const demoId = manifest.demo?.opponent_team_id ?? FALLBACK_DEMO_OPPONENT_ID;
+  const demoOpponent = sortedTeams.find((t) => t.team_id === demoId);
   const firstOpponent = sortedTeams.find((t) => !isPinnedCloud9Team(t.team_id));
-  const chosenTeam = flyQuest ?? firstOpponent ?? sortedTeams[0];
+  const chosenTeam = demoOpponent ?? firstOpponent ?? sortedTeams[0];
 
   const teamId = chosenTeam?.team_id ?? '';
   const map = chosenTeam !== undefined ? pickMostPlayedMap(chosenTeam, manifest) : '';

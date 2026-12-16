@@ -1,6 +1,5 @@
 import type {
   CounterCard,
-  Manifest,
   ManifestTeam,
   OpWindowCluster,
   OpWindowStat,
@@ -81,21 +80,17 @@ export interface ReportPageDescriptor {
   readonly pageBreakBefore: boolean;
 }
 
-export function sortTeamMapsByPlayCount(team: ManifestTeam, manifest: Manifest): readonly string[] {
+export function sortTeamMapsByPlayCount(team: ManifestTeam): readonly string[] {
   return [...team.maps].sort((a, b) => {
-    const aRounds = manifest.maps[a]?.n_rounds ?? 0;
-    const bRounds = manifest.maps[b]?.n_rounds ?? 0;
+    const aRounds = team.map_rounds[a] ?? 0;
+    const bRounds = team.map_rounds[b] ?? 0;
     if (bRounds !== aRounds) return bRounds - aRounds;
     return a.localeCompare(b);
   });
 }
 
-export function selectDefaultReportMaps(
-  team: ManifestTeam,
-  manifest: Manifest,
-  maxDefault = 3,
-): readonly string[] {
-  const ordered = sortTeamMapsByPlayCount(team, manifest);
+export function selectDefaultReportMaps(team: ManifestTeam, maxDefault = 3): readonly string[] {
+  const ordered = sortTeamMapsByPlayCount(team);
   return ordered.slice(0, Math.max(1, maxDefault));
 }
 
@@ -118,6 +113,8 @@ export function buildReportPages(selectedMaps: readonly string[]): readonly Repo
 export interface CounterFilterOptions {
   readonly map: string;
   readonly minSupport: number;
+  readonly minRounds: number;
+  readonly planMinSupport?: number;
 }
 
 export function sortCounterCards(cards: readonly CounterCard[]): readonly CounterCard[] {
@@ -133,9 +130,16 @@ export function filterAndSortCounterCards(
   cards: readonly CounterCard[],
   options: CounterFilterOptions,
 ): readonly CounterCard[] {
-  const effectiveFloor = Math.max(COUNTER_SUPPORT_FLOOR, options.minSupport);
+  const effectiveFloor = Math.max(
+    COUNTER_SUPPORT_FLOOR,
+    options.planMinSupport ?? COUNTER_SUPPORT_FLOOR,
+    options.minSupport,
+  );
   const filtered = cards.filter((card) => {
     if (options.map !== 'all' && card.map !== options.map) {
+      return false;
+    }
+    if (card.low_sample || card.denominator < options.minRounds) {
       return false;
     }
     return card.support >= effectiveFloor;
