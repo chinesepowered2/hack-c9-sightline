@@ -77,6 +77,20 @@ export interface AggregationResult {
   readonly isLowSample: boolean;
 }
 
+export const TIME_BUCKETS: readonly string[] = [
+  'freeze',
+  '0-10',
+  '10-20',
+  '20-30',
+  '30-40',
+  '40-50',
+  '50-60',
+  '60-70',
+  '70-80',
+  '80-90',
+  '90+',
+];
+
 export function timeBucketMatches(bucket: string, tMin: number, tMax: number): boolean {
   if (bucket === 'freeze') {
     return tMin <= 0;
@@ -87,17 +101,14 @@ export function timeBucketMatches(bucket: string, tMin: number, tMax: number): b
     }
     return tMax > 90;
   }
-  const parts = bucket.split('-');
-  if (parts.length !== 2) {
-    return true;
+  if (!TIME_BUCKETS.includes(bucket)) {
+    return false;
   }
-  const start = Number(parts[0]);
-  const end = Number(parts[1]);
-  if (!Number.isFinite(start) || !Number.isFinite(end)) {
-    return true;
-  }
+  const [s, e] = bucket.split('-');
+  const start = Number(s);
+  const end = Number(e);
   if (tMin === tMax) {
-    return start <= tMin && tMin <= end;
+    return start <= tMin && tMin < end;
   }
   return start < tMax && end > tMin;
 }

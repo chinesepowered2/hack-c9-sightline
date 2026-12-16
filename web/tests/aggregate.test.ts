@@ -149,6 +149,13 @@ describe('time bucket window matching', () => {
     expect(timeBucketMatches('0-10', 0, 20)).toBe(true);
     expect(timeBucketMatches('80-90', 85, 100)).toBe(true);
     expect(timeBucketMatches('80-90', 90, 100)).toBe(false);
+    expect(timeBucketMatches('0-10', 10, 10)).toBe(false);
+    expect(timeBucketMatches('10-20', 10, 10)).toBe(true);
+    expect(timeBucketMatches('80-90', 90, 90)).toBe(false);
+    expect(timeBucketMatches('90+', 90, 90)).toBe(true);
+    expect(timeBucketMatches('made-up', 0, 100)).toBe(false);
+    expect(timeBucketMatches('0-10x', 0, 100)).toBe(false);
+    expect(timeBucketMatches('freeze', 0, 0)).toBe(true);
   });
 });
 

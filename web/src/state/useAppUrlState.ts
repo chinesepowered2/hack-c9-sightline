@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Manifest } from '../data/types';
 import { decodeAppUrlState, encodeAppUrlState, type AppUrlState } from './urlState';
 
-export function useAppUrlState(defaults: AppUrlState): readonly [
+export function useAppUrlState(defaults: AppUrlState, manifest?: Manifest): readonly [
   AppUrlState,
   (updater: AppUrlState | ((prev: AppUrlState) => AppUrlState)) => void,
   () => void,
 ] {
   const [state, setState] = useState<AppUrlState>(() =>
-    decodeAppUrlState(window.location.search, defaults),
+    decodeAppUrlState(window.location.search, defaults, manifest),
   );
+  const stateRef = useRef<AppUrlState>(state);
 
   const syncUrl = useCallback(
     (next: AppUrlState) => {
@@ -23,11 +25,10 @@ export function useAppUrlState(defaults: AppUrlState): readonly [
 
   const updateState = useCallback(
     (updater: AppUrlState | ((prev: AppUrlState) => AppUrlState)) => {
-      setState((prev) => {
-        const next = typeof updater === 'function' ? updater(prev) : updater;
-        syncUrl(next);
-        return next;
-      });
+      const next = typeof updater === 'function' ? updater(stateRef.current) : updater;
+      stateRef.current = next;
+      setState(next);
+      syncUrl(next);
     },
     [syncUrl],
   );
@@ -41,13 +42,15 @@ export function useAppUrlState(defaults: AppUrlState): readonly [
 
   useEffect(() => {
     const onPopState = (): void => {
-      setState(decodeAppUrlState(window.location.search, defaults));
+      const next = decodeAppUrlState(window.location.search, defaults, manifest);
+      stateRef.current = next;
+      setState(next);
     };
     window.addEventListener('popstate', onPopState);
     return () => {
       window.removeEventListener('popstate', onPopState);
     };
-  }, [defaults]);
+  }, [defaults, manifest]);
 
   return [state, updateState, resetFilters];
 }

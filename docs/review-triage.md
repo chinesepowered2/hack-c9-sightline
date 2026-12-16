@@ -43,12 +43,12 @@ conductor reproduced the claim in code or data, not that the reviewer asserted i
 | SelfScout badge rendered n = X/X; entropy null announced as 0 (web-ui 9, 16) | Fixed M10: single "n rounds, m matches" chip (map_rounds has no side split), meter omits aria-valuenow and says not available |
 | Denominator labeled "filtered rounds" for dimensions margins do not reflect; scaled estimate invented (web-data 2) | Fixed M10: resolveDenominator uses only exact margins, names the basis ("defender rounds on Haven"), appends "(before ... filters)" when broader; scaled estimate deleted |
 | Counter slider unclamped; map "all" message; stuck loading on empty selection (web-ui 20-22) | Fixed M10: clamp [0.60, 0.95], "all maps" wording, explicit select-a-team-and-map state |
-| Square draw rect distorted non-square map geometry (web-ui 11) | Task 11: aspect-preserving projection everywhere |
-| Ability group tables misclassified kits (web-data 10) | Task 11: corrected mapping with coverage test |
-| URL team/map unvalidated path segments; cleared lists could not encode; invalid tokens widened filters (web-data 4, 5, 14) | Task 11 |
-| replaceState and cross-setter calls inside state updaters (web-data 15, web-ui 17, 18) | Task 11 |
-| Radiogroup/tablist without arrow keys, modal focus trap, dead canvas tab stop, TimeSlider interval restarts (web-ui 13-15, 19) | Task 11 |
-| Validators accepted missing keys as null, out-of-range rates, orphan cells; bucket boundary overlaps (web-data 7, 11, 16, 17) | Task 11 |
+| Square draw rect distorted non-square map geometry (web-ui 11) | Fixed M11: aspect-preserving letterboxed rect from bounds in both renderers, hit test and fingerprint ellipses scale per axis; coords vitest proves circles stay circles |
+| Ability group tables misclassified kits (web-data 10) | Fixed M11: all five sets rewritten against real kits (shock-bolt/guided-salvo/seize/boom-bot/hot-hands to stalls, dizzy to flashes, trailblazer stays recon, stim-beacon other); 111-id export coverage test plus semantics in methodology |
+| URL team/map unvalidated path segments; cleared lists could not encode; invalid tokens widened filters (web-data 4, 5, 14) | Fixed M11: manifest-validated team/map/cMap/rMaps/ssTeam with safe charset and fallbacks, encodeURIComponent on every loader path segment, cleared abilities/rt encode as none, any invalid list token falls back to defaults, ssTeam accepts any team with a selfscout file |
+| replaceState and cross-setter calls inside state updaters (web-data 15, web-ui 17, 18) | Fixed M11: useAppUrlState computes next from a ref outside setState, SelfScout side sync moved out of the updater, dead useFilters.ts deleted, embedded Atlas reset keeps team/map/side and resets only utility filters |
+| Radiogroup/tablist without arrow keys, modal focus trap, dead canvas tab stop, TimeSlider interval restarts (web-ui 13-15, 19) | Fixed M11: roving tabindex + wrap-around arrow keys on phase/layer/window tabs, AboutModal traps Tab and restores opener focus, op canvas is role=img without a tab stop, playback interval depends only on playing via refs; Playwright keyboard-only assertion added |
+| Validators accepted missing keys as null, out-of-range rates, orphan cells; bucket boundary overlaps (web-data 7, 11, 16, 17) | Fixed M11: missing nullable keys throw while explicit null passes, integer counts, [0,1] ratios, numerator <= denominator, positive bins, ordered bounds, bucket allowlist incl. freeze/90+, orphan/duplicate group ids rejected, half-open point queries and unknown buckets never match; rejection-class tests for each |
 
 ## Claims checked and dismissed (evidence)
 

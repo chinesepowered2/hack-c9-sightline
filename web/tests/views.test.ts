@@ -506,3 +506,37 @@ describe('Additional schema validators', () => {
     expect(() => validateTeamCounterPlan({ ...rawPlan, min_rounds: 1.5 })).toThrow(SchemaError);
   });
 });
+
+describe('app URL hardening', () => {
+  it('validates counterMap, reportMaps and selfScoutTeamId against the manifest', () => {
+    const manifest = {
+      ...SYNTHETIC_MANIFEST,
+      files: [...SYNTHETIC_MANIFEST.files, 'selfscout/900.json.gz'],
+    };
+    const defaults = getDefaultAppUrlState(SYNTHETIC_MANIFEST);
+
+    const good = decodeAppUrlState('?cMap=pearl&rMaps=haven,pearl&ssTeam=900', defaults, manifest);
+    expect(good.counterMap).toBe('pearl');
+    expect(good.reportMaps).toEqual(['haven', 'pearl']);
+    expect(good.selfScoutTeamId).toBe('900');
+
+    const bad = decodeAppUrlState(
+      `?cMap=${encodeURIComponent('../x')}&rMaps=haven,${encodeURIComponent('../y')}&ssTeam=52324`,
+      defaults,
+      manifest,
+    );
+    expect(bad.counterMap).toBe(defaults.counterMap);
+    expect(bad.reportMaps).toEqual(defaults.reportMaps);
+    expect(bad.selfScoutTeamId).toBe(defaults.selfScoutTeamId);
+  });
+
+  it('keeps cMap=all and falls back for unknown map ids', () => {
+    const defaults = getDefaultAppUrlState(SYNTHETIC_MANIFEST);
+    expect(decodeAppUrlState('?cMap=all', defaults, SYNTHETIC_MANIFEST).counterMap).toBe('all');
+    expect(decodeAppUrlState('?cMap=nope', defaults, SYNTHETIC_MANIFEST).counterMap).toBe('all');
+    expect(decodeAppUrlState('?rMaps=haven,nope', defaults, SYNTHETIC_MANIFEST).reportMaps).toEqual(
+      defaults.reportMaps,
+    );
+  });
+});
+

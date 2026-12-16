@@ -22,6 +22,18 @@ test.describe('Sightline demo story (idea.md 2.4)', () => {
       expect(chipMatch[3]).toContain('defender');
       expect(chipMatch[3]).toContain('rounds');
     }
+    // Keyboard-only phase switching: roving tabindex plus ArrowRight/ArrowLeft
+    const phaseGroup = page.getByRole('radiogroup', { name: 'Round phase' });
+    const allPhase = phaseGroup.getByRole('radio', { name: 'All', exact: true });
+    await allPhase.focus();
+    await page.keyboard.press('ArrowRight');
+    const prePhase = phaseGroup.getByRole('radio', { name: 'Pre-plant' });
+    await expect(prePhase).toHaveAttribute('aria-checked', 'true');
+    await expect(prePhase).toBeFocused();
+    await expect(page).toHaveURL(/phase=pre/);
+    await page.keyboard.press('ArrowLeft');
+    await expect(allPhase).toHaveAttribute('aria-checked', 'true');
+
     await expect(page.locator('.canvas-overlay')).toHaveCount(0);
 
     const canvas = page.locator('canvas.heatmap-canvas').first();

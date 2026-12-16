@@ -86,8 +86,8 @@ export function loadMapBundle(mapName: string): Promise<MapBundle> {
     return existing;
   }
   const pending = Promise.all([
-    fetchJson(`maps/${mapName}/density.json`).then(validateMapDensity),
-    fetchJson(`maps/${mapName}/callouts.json`).then(validateMapCallouts),
+    fetchJson(`maps/${encodeURIComponent(mapName)}/density.json`).then(validateMapDensity),
+    fetchJson(`maps/${encodeURIComponent(mapName)}/callouts.json`).then(validateMapCallouts),
   ])
     .then(([density, callouts]) => ({ density, callouts }))
     .catch((err: unknown) => {
@@ -104,7 +104,7 @@ export function loadTeamMapBundle(teamId: string, mapName: string): Promise<Team
   if (existing !== undefined) {
     return existing;
   }
-  const pending = fetchJson(`teams/${teamId}/maps/${mapName}.json`)
+  const pending = fetchJson(`teams/${encodeURIComponent(teamId)}/maps/${encodeURIComponent(mapName)}.json`)
     .then(validateTeamMapBundle)
     .catch((err: unknown) => {
       teamMapCache.delete(key);
@@ -120,7 +120,7 @@ export function loadOpMapProfile(teamId: string, mapName: string): Promise<OpMap
   if (existing !== undefined) {
     return existing;
   }
-  const pending = fetchJson(`teams/${teamId}/op/${mapName}.json`)
+  const pending = fetchJson(`teams/${encodeURIComponent(teamId)}/op/${encodeURIComponent(mapName)}.json`)
     .then(validateOpMapProfile)
     .catch((err: unknown) => {
       opProfileCache.delete(key);
@@ -135,7 +135,7 @@ export function loadTeamPistolProfile(teamId: string): Promise<TeamPistolProfile
   if (existing !== undefined) {
     return existing;
   }
-  const pending = fetchJson(`teams/${teamId}/pistol.json`)
+  const pending = fetchJson(`teams/${encodeURIComponent(teamId)}/pistol.json`)
     .then(validateTeamPistolProfile)
     .catch((err: unknown) => {
       pistolCache.delete(teamId);
@@ -150,7 +150,7 @@ export function loadTeamCounterPlan(teamId: string): Promise<TeamCounterPlan> {
   if (existing !== undefined) {
     return existing;
   }
-  const pending = fetchJson(`counter/${teamId}.json`)
+  const pending = fetchJson(`counter/${encodeURIComponent(teamId)}.json`)
     .then(validateTeamCounterPlan)
     .catch((err: unknown) => {
       counterCache.delete(teamId);
@@ -165,7 +165,7 @@ export function loadTeamSelfScout(teamId: string): Promise<TeamSelfScout> {
   if (existing !== undefined) {
     return existing;
   }
-  const pending = fetchJson(`selfscout/${teamId}.json`)
+  const pending = fetchJson(`selfscout/${encodeURIComponent(teamId)}.json`)
     .then(validateTeamSelfScout)
     .catch((err: unknown) => {
       selfScoutCache.delete(teamId);

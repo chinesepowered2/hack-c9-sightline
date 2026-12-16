@@ -6,6 +6,7 @@ import {
   decodeFilters,
   encodeFilters,
   getDefaultFilters,
+  isSafeToken,
   type FilterState,
 } from './filters';
 
@@ -99,11 +100,15 @@ export function encodeAppUrlState(state: AppUrlState, defaults: AppUrlState): st
   return params.toString();
 }
 
-export function decodeAppUrlState(search: string, defaults: AppUrlState): AppUrlState {
+export function decodeAppUrlState(
+  search: string,
+  defaults: AppUrlState,
+  manifest?: Manifest,
+): AppUrlState {
   const cleaned = search.startsWith('?') ? search.slice(1) : search;
   const params = new URLSearchParams(cleaned);
 
-  const filters = decodeFilters(search, defaults.filters);
+  const filters = decodeFilters(search, defaults.filters, manifest);
 
   const viewRaw = params.get('view') ?? '';
   const view: ViewId = isViewId(viewRaw) ? viewRaw : defaults.view;
@@ -111,7 +116,16 @@ export function decodeAppUrlState(search: string, defaults: AppUrlState): AppUrl
   const opWinRaw = params.get('opWin') ?? '';
   const opWindow: OpWindowName = isOpWindowName(opWinRaw) ? opWinRaw : defaults.opWindow;
 
-  const counterMap = params.get('cMap')?.trim() || defaults.counterMap;
+  let counterMap = defaults.counterMap;
+  const cMapRaw = params.get('cMap')?.trim() ?? '';
+  if (
+    cMapRaw === 'all' ||
+    (cMapRaw !== '' &&
+      isSafeToken(cMapRaw) &&
+      (manifest === undefined || manifest.maps[cMapRaw] !== undefined))
+  ) {
+    counterMap = cMapRaw;
+  }
 
   let counterMinSupport = defaults.counterMinSupport;
   const cMinSupRaw = params.get('cMinSup');
@@ -124,27 +138,39 @@ export function decodeAppUrlState(search: string, defaults: AppUrlState): AppUrl
   }
 
   const rMapsRaw = params.get('rMaps');
-  const reportMaps: readonly string[] =
-    rMapsRaw !== null && rMapsRaw.trim().length > 0
-      ? Array.from(
-          new Set(
-            rMapsRaw
-              .split(',')
-              .map((s) => s.trim())
-              .filter((s) => s.length > 0),
-          ),
-        )
-      : defaults.reportMaps;
+  let reportMaps: readonly string[] = defaults.reportMaps;
+  if (rMapsRaw !== null && rMapsRaw.trim().length > 0) {
+    const tokens = rMapsRaw.split(',').map((s) => s.trim());
+    const valid = tokens.filter(
+      (s) =>
+        s.length > 0 &&
+        isSafeToken(s) &&
+        (manifest === undefined || manifest.maps[s] !== undefined),
+    );
+    if (valid.length === tokens.length) {
+      reportMaps = Array.from(new Set(valid));
+    }
+  }
 
   const rPageRaw = params.get('rPage');
   const reportPageSize: ReportPageSize =
     rPageRaw === 'a4' || rPageRaw === 'letter' ? rPageRaw : defaults.reportPageSize;
 
-  const ssTeamRaw = params.get('ssTeam')?.trim();
-  const selfScoutTeamId =
-    ssTeamRaw === CLOUD9_MAIN_TEAM_ID || ssTeamRaw === CLOUD9_GC_TEAM_ID
-      ? ssTeamRaw
-      : defaults.selfScoutTeamId;
+  const ssTeamRaw = params.get('ssTeam')?.trim() ?? '';
+  let selfScoutTeamId = defaults.selfScoutTeamId;
+  if (ssTeamRaw !== '' && isSafeToken(ssTeamRaw)) {
+    if (manifest === undefined) {
+      if (ssTeamRaw === CLOUD9_MAIN_TEAM_ID || ssTeamRaw === CLOUD9_GC_TEAM_ID) {
+        selfScoutTeamId = ssTeamRaw;
+      }
+    } else if (
+      manifest.teams.some((t) => t.team_id === ssTeamRaw) &&
+      (manifest.files.includes(`selfscout/${ssTeamRaw}.json.gz`) ||
+        manifest.files.includes(`selfscout/${ssTeamRaw}.json`))
+    ) {
+      selfScoutTeamId = ssTeamRaw;
+    }
+  }
 
   const ssSideRaw = params.get('ssSide');
   const selfScoutSide: SideValue =

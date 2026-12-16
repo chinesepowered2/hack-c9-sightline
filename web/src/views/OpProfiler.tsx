@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { formatOpHeadline } from '../data/analysis';
 import { loadMapBundle, loadOpMapProfile } from '../data/loaders';
 import type {
@@ -89,6 +90,23 @@ export function OpProfiler({
   onChangeWindow,
   onChangeFilters,
 }: OpProfilerProps) {
+  const windowTabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const handleWindowTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
+    const delta =
+      event.key === 'ArrowRight' || event.key === 'ArrowDown'
+        ? 1
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+          ? -1
+          : 0;
+    if (delta === 0) return;
+    event.preventDefault();
+    const nextIndex = (index + delta + WINDOW_TABS.length) % WINDOW_TABS.length;
+    const next = WINDOW_TABS[nextIndex];
+    if (next === undefined) return;
+    onChangeWindow(next.id);
+    windowTabRefs.current[nextIndex]?.focus();
+  };
   const [mapBundle, setMapBundle] = useState<MapBundle | null>(null);
   const [profile, setProfile] = useState<OpMapProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -349,17 +367,22 @@ export function OpProfiler({
                 </p>
               </div>
               <div className="segmented-control op-window-tabs" role="tablist" aria-label="Defense time window">
-                {WINDOW_TABS.map((tab) => {
+                {WINDOW_TABS.map((tab, index) => {
                   const stat = profile.windows.find((w) => w.window === tab.id);
                   const isActive = tab.id === activeWindow;
                   return (
                     <button
                       key={tab.id}
+                      ref={(el) => {
+                        windowTabRefs.current[index] = el;
+                      }}
                       type="button"
                       role="tab"
                       aria-selected={isActive}
+                      tabIndex={isActive ? 0 : -1}
                       className={isActive ? 'seg-btn seg-btn-active' : 'seg-btn'}
                       onClick={() => onChangeWindow(tab.id)}
+                      onKeyDown={(event) => handleWindowTabKeyDown(event, index)}
                     >
                       {tab.label} (n={stat?.n_stretches ?? 0})
                     </button>
@@ -421,7 +444,7 @@ export function OpProfiler({
                 ref={canvasRef}
                 className="heatmap-canvas"
                 style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }}
-                tabIndex={0}
+                role="img"
                 aria-label={`${teamHeading} ${filters.map} defense Operator setup map for ${windowLabel(activeWindow)} window`}
               />
               {loading ? <div className="canvas-overlay">Loading map...</div> : null}

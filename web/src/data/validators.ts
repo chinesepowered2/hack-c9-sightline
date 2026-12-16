@@ -1,3 +1,4 @@
+import { TIME_BUCKETS } from './aggregate';
 import type {
   AbilityMargin,
   AggressionKind,
@@ -83,11 +84,57 @@ function expectNumber(value: unknown, path: string): number {
   return value;
 }
 
-function expectNullableNumber(value: unknown, path: string): number | null {
-  if (value === null || value === undefined) {
+function expectRatio(value: unknown, path: string): number {
+  const n = expectNumber(value, path);
+  if (n < 0 || n > 1) {
+    throw new SchemaError(path, `expected ratio in [0, 1], got ${n}`);
+  }
+  return n;
+}
+
+function expectNullableRatio(value: unknown, path: string): number | null {
+  if (value === undefined) {
+    throw new SchemaError(path, 'missing required field (nullable fields must be explicit null)');
+  }
+  if (value === null) {
     return null;
   }
-  return expectNumber(value, path);
+  return expectRatio(value, path);
+}
+
+function expectNonNegative(value: unknown, path: string): number {
+  const n = expectNumber(value, path);
+  if (n < 0) {
+    throw new SchemaError(path, `expected non-negative number, got ${n}`);
+  }
+  return n;
+}
+
+function expectNullableNonNegative(value: unknown, path: string): number | null {
+  if (value === undefined) {
+    throw new SchemaError(path, 'missing required field (nullable fields must be explicit null)');
+  }
+  if (value === null) {
+    return null;
+  }
+  return expectNonNegative(value, path);
+}
+
+function expectPositiveInt(value: unknown, path: string): number {
+  const n = expectCount(value, path);
+  if (n <= 0) {
+    throw new SchemaError(path, `expected positive integer, got ${n}`);
+  }
+  return n;
+}
+
+function expectCountRecord(value: unknown, path: string): Readonly<Record<string, number>> {
+  const rec = expectRecord(value, path);
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(rec)) {
+    out[k] = expectCount(v, `${path}.${k}`);
+  }
+  return out;
 }
 
 function expectBoolean(value: unknown, path: string): boolean {
@@ -107,23 +154,18 @@ function expectNumberArray(value: unknown, path: string): readonly number[] {
   return arr.map((item, idx) => expectNumber(item, `${path}[${idx}]`));
 }
 
-function expectNumberRecord(value: unknown, path: string): Readonly<Record<string, number>> {
-  const rec = expectRecord(value, path);
-  const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(rec)) {
-    out[k] = expectNumber(v, `${path}.${k}`);
-  }
-  return out;
-}
-
 function validateBounds(value: unknown, path: string): Bounds {
   const rec = expectRecord(value, path);
-  return {
+  const bounds = {
     min_x: expectNumber(rec['min_x'], `${path}.min_x`),
     max_x: expectNumber(rec['max_x'], `${path}.max_x`),
     min_y: expectNumber(rec['min_y'], `${path}.min_y`),
     max_y: expectNumber(rec['max_y'], `${path}.max_y`),
   };
+  if (bounds.min_x >= bounds.max_x || bounds.min_y >= bounds.max_y) {
+    throw new SchemaError(path, 'bounds must be ordered: min < max on both axes');
+  }
+  return bounds;
 }
 
 function validateLayer(value: unknown, path: string): LayerType {
@@ -158,19 +200,27 @@ function validateRoundType(value: unknown, path: string): RoundType {
   throw new SchemaError(path, `expected round type (pistol|eco|half|full), got '${s}'`);
 }
 
+function validateTimeBucket(value: unknown, path: string): string {
+  const s = expectString(value, path);
+  if (!TIME_BUCKETS.includes(s)) {
+    throw new SchemaError(path, `expected time bucket (${TIME_BUCKETS.join('|')}), got '${s}'`);
+  }
+  return s;
+}
+
 function validateManifestTeam(value: unknown, path: string): ManifestTeam {
   const rec = expectRecord(value, path);
   const mapRoundsRec = expectRecord(rec['map_rounds'], `${path}.map_rounds`);
   const mapRounds: Record<string, number> = {};
   for (const [k, v] of Object.entries(mapRoundsRec)) {
-    mapRounds[k] = expectNumber(v, `${path}.map_rounds.${k}`);
+    mapRounds[k] = expectCount(v, `${path}.map_rounds.${k}`);
   }
   return {
     team_id: expectString(rec['team_id'], `${path}.team_id`),
     name: expectString(rec['name'], `${path}.name`),
     seasons: expectStringArray(rec['seasons'], `${path}.seasons`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
     maps: expectStringArray(rec['maps'], `${path}.maps`),
     map_rounds: mapRounds,
   };
@@ -191,10 +241,10 @@ function validateManifestMapEntry(value: unknown, path: string): ManifestMapEntr
   const rec = expectRecord(value, path);
   return {
     bounds: validateBounds(rec['bounds'], `${path}.bounds`),
-    width_bins: expectNumber(rec['width_bins'], `${path}.width_bins`),
-    density_bins: expectNumber(rec['density_bins'], `${path}.density_bins`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    width_bins: expectPositiveInt(rec['width_bins'], `${path}.width_bins`),
+    density_bins: expectPositiveInt(rec['density_bins'], `${path}.density_bins`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
   };
 }
 
@@ -203,24 +253,28 @@ function validateValidationRow(value: unknown, path: string): ValidationRow {
   return {
     ability: expectString(rec['ability'], `${path}.ability`),
     family: expectString(rec['family'], `${path}.family`),
-    n_pairs: expectNumber(rec['n_pairs'], `${path}.n_pairs`),
-    median_error: expectNullableNumber(rec['median_error'], `${path}.median_error`),
-    p25_error: expectNullableNumber(rec['p25_error'], `${path}.p25_error`),
-    p75_error: expectNullableNumber(rec['p75_error'], `${path}.p75_error`),
-    fitted_v0: expectNullableNumber(rec['fitted_v0'], `${path}.fitted_v0`),
-    holdout_median_error: expectNullableNumber(rec['holdout_median_error'], `${path}.holdout_median_error`),
+    n_pairs: expectCount(rec['n_pairs'], `${path}.n_pairs`),
+    median_error: expectNullableNonNegative(rec['median_error'], `${path}.median_error`),
+    p25_error: expectNullableNonNegative(rec['p25_error'], `${path}.p25_error`),
+    p75_error: expectNullableNonNegative(rec['p75_error'], `${path}.p75_error`),
+    fitted_v0: expectNullableNonNegative(rec['fitted_v0'], `${path}.fitted_v0`),
+    holdout_median_error: expectNullableNonNegative(rec['holdout_median_error'], `${path}.holdout_median_error`),
   };
 }
 
 function validateManifestCounts(value: unknown, path: string): ManifestCounts {
   const rec = expectRecord(value, path);
-  return {
-    teams: expectNumber(rec['teams'], `${path}.teams`),
-    maps: expectNumber(rec['maps'], `${path}.maps`),
-    files: expectNumber(rec['files'], `${path}.files`),
-    raw_op_stretches: expectNumber(rec['raw_op_stretches'], `${path}.raw_op_stretches`),
-    merged_op_stretches: expectNumber(rec['merged_op_stretches'], `${path}.merged_op_stretches`),
+  const counts: ManifestCounts = {
+    teams: expectCount(rec['teams'], `${path}.teams`),
+    maps: expectCount(rec['maps'], `${path}.maps`),
+    files: expectCount(rec['files'], `${path}.files`),
+    raw_op_stretches: expectCount(rec['raw_op_stretches'], `${path}.raw_op_stretches`),
+    merged_op_stretches: expectCount(rec['merged_op_stretches'], `${path}.merged_op_stretches`),
   };
+  if (counts.merged_op_stretches > counts.raw_op_stretches) {
+    throw new SchemaError(path, `merged_op_stretches (${counts.merged_op_stretches}) exceeds raw_op_stretches (${counts.raw_op_stretches})`);
+  }
+  return counts;
 }
 
 export function validateManifest(raw: unknown): Manifest {
@@ -250,9 +304,9 @@ export function validateManifest(raw: unknown): Manifest {
     code_version: expectString(rec['code_version'], 'manifest.code_version'),
     generated_at: expectString(rec['generated_at'], 'manifest.generated_at'),
     compression,
-    min_sample_default: expectNumber(rec['min_sample_default'], 'manifest.min_sample_default'),
-    width_bins: expectNumber(rec['width_bins'], 'manifest.width_bins'),
-    density_bins: expectNumber(rec['density_bins'], 'manifest.density_bins'),
+    min_sample_default: expectPositiveInt(rec['min_sample_default'], 'manifest.min_sample_default'),
+    width_bins: expectPositiveInt(rec['width_bins'], 'manifest.width_bins'),
+    density_bins: expectPositiveInt(rec['density_bins'], 'manifest.density_bins'),
     pruned_dimensions: expectStringArray(rec['pruned_dimensions'], 'manifest.pruned_dimensions'),
     demo: validateManifestDemo(rec['demo'], 'manifest.demo'),
     teams,
@@ -265,8 +319,8 @@ export function validateManifest(raw: unknown): Manifest {
 
 export function validateMapDensity(raw: unknown): MapDensity {
   const rec = expectRecord(raw, 'density');
-  const width = expectNumber(rec['width'], 'density.width');
-  const height = expectNumber(rec['height'], 'density.height');
+  const width = expectPositiveInt(rec['width'], 'density.width');
+  const height = expectPositiveInt(rec['height'], 'density.height');
   const values = expectNumberArray(rec['values'], 'density.values');
   if (values.length !== width * height) {
     throw new SchemaError(
@@ -274,12 +328,17 @@ export function validateMapDensity(raw: unknown): MapDensity {
       `expected ${width * height} values (${width}x${height}), got ${values.length}`,
     );
   }
+  values.forEach((v, idx) => {
+    if (!Number.isInteger(v) || v < 0 || v > 255) {
+      throw new SchemaError(`density.values[${idx}]`, `expected integer in [0, 255], got ${v}`);
+    }
+  });
   return {
     map: expectString(rec['map'], 'density.map'),
     width,
     height,
     bounds: validateBounds(rec['bounds'], 'density.bounds'),
-    total_ticks: expectNumber(rec['total_ticks'], 'density.total_ticks'),
+    total_ticks: expectCount(rec['total_ticks'], 'density.total_ticks'),
     values,
   };
 }
@@ -291,7 +350,7 @@ function validateCallout(value: unknown, path: string): Callout {
     kind: expectString(rec['kind'], `${path}.kind`),
     cx: expectNumber(rec['cx'], `${path}.cx`),
     cy: expectNumber(rec['cy'], `${path}.cy`),
-    n_support: expectNumber(rec['n_support'], `${path}.n_support`),
+    n_support: expectCount(rec['n_support'], `${path}.n_support`),
   };
 }
 
@@ -301,7 +360,7 @@ export function validateMapCallouts(raw: unknown): MapCallouts {
   const calloutArr = expectArray(rec['callouts'], 'callouts.callouts');
   return {
     map: expectString(rec['map'], 'callouts.map'),
-    width_bins: expectNumber(rec['width_bins'], 'callouts.width_bins'),
+    width_bins: expectPositiveInt(rec['width_bins'], 'callouts.width_bins'),
     bounds: validateBounds(rec['bounds'], 'callouts.bounds'),
     method: {
       site_source: expectString(methodRec['site_source'], 'callouts.method.site_source'),
@@ -314,11 +373,11 @@ export function validateMapCallouts(raw: unknown): MapCallouts {
 function validateCubeMargins(value: unknown, path: string): CubeMargins {
   const rec = expectRecord(value, path);
   return {
-    total_rounds: expectNumber(rec['total_rounds'], `${path}.total_rounds`),
-    total_matches: expectNumber(rec['total_matches'], `${path}.total_matches`),
-    by_side: expectNumberRecord(rec['by_side'], `${path}.by_side`),
-    by_round_type: expectNumberRecord(rec['by_round_type'], `${path}.by_round_type`),
-    by_side_phase: expectNumberRecord(rec['by_side_phase'], `${path}.by_side_phase`),
+    total_rounds: expectCount(rec['total_rounds'], `${path}.total_rounds`),
+    total_matches: expectCount(rec['total_matches'], `${path}.total_matches`),
+    by_side: expectCountRecord(rec['by_side'], `${path}.by_side`),
+    by_round_type: expectCountRecord(rec['by_round_type'], `${path}.by_round_type`),
+    by_side_phase: expectCountRecord(rec['by_side_phase'], `${path}.by_side_phase`),
   };
 }
 
@@ -327,19 +386,19 @@ function validateCubeGroup(value: unknown, path: string): CubeGroup {
   const patchVal = rec['patch'];
   const eventVal = rec['event'];
   const base: CubeGroup = {
-    group_id: expectNumber(rec['group_id'], `${path}.group_id`),
+    group_id: expectCount(rec['group_id'], `${path}.group_id`),
     layer: validateLayer(rec['layer'], `${path}.layer`),
     ability: expectString(rec['ability'], `${path}.ability`),
     side: validateSide(rec['side'], `${path}.side`),
     round_type: validateRoundType(rec['round_type'], `${path}.round_type`),
-    time_bucket: expectString(rec['time_bucket'], `${path}.time_bucket`),
+    time_bucket: validateTimeBucket(rec['time_bucket'], `${path}.time_bucket`),
     phase: validatePhase(rec['phase'], `${path}.phase`),
     player: expectString(rec['player'], `${path}.player`),
     agent: expectString(rec['agent'], `${path}.agent`),
     year: expectString(rec['year'], `${path}.year`),
     opponent_team_id: expectString(rec['opponent_team_id'], `${path}.opponent_team_id`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
     patches: expectStringArray(rec['patches'], `${path}.patches`),
     events: expectStringArray(rec['events'], `${path}.events`),
     first_date: expectString(rec['first_date'], `${path}.first_date`),
@@ -357,45 +416,53 @@ function validateCubeCell(value: unknown, path: string): CubeCell {
     throw new SchemaError(path, `expected 5-tuple [group_id, cx, cy, weight_sum, n], got length ${arr.length}`);
   }
   return [
-    expectNumber(arr[0], `${path}[0]`),
+    expectCount(arr[0], `${path}[0]`),
     expectNumber(arr[1], `${path}[1]`),
     expectNumber(arr[2], `${path}[2]`),
-    expectNumber(arr[3], `${path}[3]`),
-    expectNumber(arr[4], `${path}[4]`),
+    expectNonNegative(arr[3], `${path}[3]`),
+    expectCount(arr[4], `${path}[4]`),
   ];
 }
 
 function validateFingerprint(value: unknown, path: string): Fingerprint {
   const rec = expectRecord(value, path);
-  return {
+  const fp: Fingerprint = {
     side: validateSide(rec['side'], `${path}.side`),
     player: expectString(rec['player'], `${path}.player`),
     agent: expectString(rec['agent'], `${path}.agent`),
     ability: expectString(rec['ability'], `${path}.ability`),
     cx: expectNumber(rec['cx'], `${path}.cx`),
     cy: expectNumber(rec['cy'], `${path}.cy`),
-    spread_cm: expectNumber(rec['spread_cm'], `${path}.spread_cm`),
-    n_casts: expectNumber(rec['n_casts'], `${path}.n_casts`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    denom_rounds: expectNumber(rec['denom_rounds'], `${path}.denom_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
-    share: expectNumber(rec['share'], `${path}.share`),
+    spread_cm: expectNonNegative(rec['spread_cm'], `${path}.spread_cm`),
+    n_casts: expectCount(rec['n_casts'], `${path}.n_casts`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    denom_rounds: expectCount(rec['denom_rounds'], `${path}.denom_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
+    share: expectRatio(rec['share'], `${path}.share`),
     callout: expectString(rec['callout'], `${path}.callout`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
   };
+  if (fp.n_rounds > fp.denom_rounds) {
+    throw new SchemaError(path, `n_rounds (${fp.n_rounds}) exceeds denom_rounds (${fp.denom_rounds})`);
+  }
+  return fp;
 }
 
 function validateFingerprintCoverage(value: unknown, path: string): FingerprintCoverage {
   const rec = expectRecord(value, path);
-  return {
+  const cov: FingerprintCoverage = {
     side: validateSide(rec['side'], `${path}.side`),
     player: expectString(rec['player'], `${path}.player`),
     agent: expectString(rec['agent'], `${path}.agent`),
     ability: expectString(rec['ability'], `${path}.ability`),
-    clustered_casts: expectNumber(rec['clustered_casts'], `${path}.clustered_casts`),
-    total_casts: expectNumber(rec['total_casts'], `${path}.total_casts`),
-    coverage: expectNumber(rec['coverage'], `${path}.coverage`),
+    clustered_casts: expectCount(rec['clustered_casts'], `${path}.clustered_casts`),
+    total_casts: expectCount(rec['total_casts'], `${path}.total_casts`),
+    coverage: expectRatio(rec['coverage'], `${path}.coverage`),
   };
+  if (cov.clustered_casts > cov.total_casts) {
+    throw new SchemaError(path, `clustered_casts (${cov.clustered_casts}) exceeds total_casts (${cov.total_casts})`);
+  }
+  return cov;
 }
 
 export function validateTeamMapBundle(raw: unknown): TeamMapBundle {
@@ -426,23 +493,38 @@ export function validateTeamMapBundle(raw: unknown): TeamMapBundle {
     }
     const mrec = expectRecord(v, `teamMap.ability_margins.${k}`);
     abilityMargins[k] = {
-      n_rounds: expectNumber(mrec['n_rounds'], `teamMap.ability_margins.${k}.n_rounds`),
-      n_matches: expectNumber(mrec['n_matches'], `teamMap.ability_margins.${k}.n_matches`),
+      n_rounds: expectCount(mrec['n_rounds'], `teamMap.ability_margins.${k}.n_rounds`),
+      n_matches: expectCount(mrec['n_matches'], `teamMap.ability_margins.${k}.n_matches`),
     };
   }
+
+  const groups = groupsArr.map((item, idx) => validateCubeGroup(item, `teamMap.groups[${idx}]`));
+  const cells = cellsArr.map((item, idx) => validateCubeCell(item, `teamMap.cells[${idx}]`));
+  const groupIds = new Set<number>();
+  groups.forEach((g, idx) => {
+    if (groupIds.has(g.group_id)) {
+      throw new SchemaError(`teamMap.groups[${idx}]`, `duplicate group_id ${g.group_id}`);
+    }
+    groupIds.add(g.group_id);
+  });
+  cells.forEach((cell, idx) => {
+    if (!groupIds.has(cell[0])) {
+      throw new SchemaError(`teamMap.cells[${idx}]`, `orphan cell references unknown group_id ${cell[0]}`);
+    }
+  });
 
   return {
     team_id: expectString(rec['team_id'], 'teamMap.team_id'),
     team_name: expectString(rec['team_name'], 'teamMap.team_name'),
     map: expectString(rec['map'], 'teamMap.map'),
-    width_bins: expectNumber(rec['width_bins'], 'teamMap.width_bins'),
+    width_bins: expectPositiveInt(rec['width_bins'], 'teamMap.width_bins'),
     bounds: validateBounds(rec['bounds'], 'teamMap.bounds'),
     pruned_dimensions: expectStringArray(rec['pruned_dimensions'], 'teamMap.pruned_dimensions'),
     cell_schema: cellSchema,
     margins: validateCubeMargins(rec['margins'], 'teamMap.margins'),
     ability_margins: abilityMargins,
-    groups: groupsArr.map((item, idx) => validateCubeGroup(item, `teamMap.groups[${idx}]`)),
-    cells: cellsArr.map((item, idx) => validateCubeCell(item, `teamMap.cells[${idx}]`)),
+    groups,
+    cells,
     fingerprints: fpsArr.map((item, idx) => validateFingerprint(item, `teamMap.fingerprints[${idx}]`)),
     fingerprint_coverage: covArr.map((item, idx) =>
       validateFingerprintCoverage(item, `teamMap.fingerprint_coverage[${idx}]`),
@@ -451,7 +533,10 @@ export function validateTeamMapBundle(raw: unknown): TeamMapBundle {
 }
 
 function expectNullableString(value: unknown, path: string): string | null {
-  if (value === null || value === undefined) {
+  if (value === undefined) {
+    throw new SchemaError(path, 'missing required field (nullable fields must be explicit null)');
+  }
+  if (value === null) {
     return null;
   }
   return expectString(value, path);
@@ -475,31 +560,45 @@ function validateAggression(value: unknown, path: string): AggressionKind {
 
 function validateWeaponBuyRate(value: unknown, path: string): WeaponBuyRate {
   const rec = expectRecord(value, path);
-  return {
+  const rate: WeaponBuyRate = {
     round_type: validateRoundType(rec['round_type'], `${path}.round_type`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
-    operator_rounds: expectNumber(rec['operator_rounds'], `${path}.operator_rounds`),
-    operator_rate: expectNumber(rec['operator_rate'], `${path}.operator_rate`),
-    odin_rounds: expectNumber(rec['odin_rounds'], `${path}.odin_rounds`),
-    odin_rate: expectNumber(rec['odin_rate'], `${path}.odin_rate`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
+    operator_rounds: expectCount(rec['operator_rounds'], `${path}.operator_rounds`),
+    operator_rate: expectRatio(rec['operator_rate'], `${path}.operator_rate`),
+    odin_rounds: expectCount(rec['odin_rounds'], `${path}.odin_rounds`),
+    odin_rate: expectRatio(rec['odin_rate'], `${path}.odin_rate`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
   };
+  if (rate.operator_rounds > rate.n_rounds) {
+    throw new SchemaError(path, `operator_rounds (${rate.operator_rounds}) exceeds n_rounds (${rate.n_rounds})`);
+  }
+  if (rate.odin_rounds > rate.n_rounds) {
+    throw new SchemaError(path, `odin_rounds (${rate.odin_rounds}) exceeds n_rounds (${rate.n_rounds})`);
+  }
+  return rate;
 }
 
 function validatePlayerWeaponBuyRate(value: unknown, path: string): PlayerWeaponBuyRate {
   const rec = expectRecord(value, path);
-  return {
+  const rate: PlayerWeaponBuyRate = {
     player: expectString(rec['player'], `${path}.player`),
     agent: expectString(rec['agent'], `${path}.agent`),
     round_type: validateRoundType(rec['round_type'], `${path}.round_type`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    operator_rounds: expectNumber(rec['operator_rounds'], `${path}.operator_rounds`),
-    operator_rate: expectNumber(rec['operator_rate'], `${path}.operator_rate`),
-    odin_rounds: expectNumber(rec['odin_rounds'], `${path}.odin_rounds`),
-    odin_rate: expectNumber(rec['odin_rate'], `${path}.odin_rate`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    operator_rounds: expectCount(rec['operator_rounds'], `${path}.operator_rounds`),
+    operator_rate: expectRatio(rec['operator_rate'], `${path}.operator_rate`),
+    odin_rounds: expectCount(rec['odin_rounds'], `${path}.odin_rounds`),
+    odin_rate: expectRatio(rec['odin_rate'], `${path}.odin_rate`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
   };
+  if (rate.operator_rounds > rate.n_rounds) {
+    throw new SchemaError(path, `operator_rounds (${rate.operator_rounds}) exceeds n_rounds (${rate.n_rounds})`);
+  }
+  if (rate.odin_rounds > rate.n_rounds) {
+    throw new SchemaError(path, `odin_rounds (${rate.odin_rounds}) exceeds n_rounds (${rate.n_rounds})`);
+  }
+  return rate;
 }
 
 function validateOpHolderStat(value: unknown, path: string): OpHolderStat {
@@ -507,9 +606,9 @@ function validateOpHolderStat(value: unknown, path: string): OpHolderStat {
   return {
     player: expectString(rec['player'], `${path}.player`),
     agent: expectString(rec['agent'], `${path}.agent`),
-    n_stretches: expectNumber(rec['n_stretches'], `${path}.n_stretches`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    n_stretches: expectCount(rec['n_stretches'], `${path}.n_stretches`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
   };
 }
 
@@ -519,13 +618,13 @@ function validateOpWindowCluster(value: unknown, path: string): OpWindowCluster 
     cx: expectNumber(rec['cx'], `${path}.cx`),
     cy: expectNumber(rec['cy'], `${path}.cy`),
     callout: expectString(rec['callout'], `${path}.callout`),
-    n_stretches: expectNumber(rec['n_stretches'], `${path}.n_stretches`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
-    share: expectNumber(rec['share'], `${path}.share`),
-    mean_hold_s: expectNumber(rec['mean_hold_s'], `${path}.mean_hold_s`),
-    op_kills: expectNumber(rec['op_kills'], `${path}.op_kills`),
-    died_holding: expectNumber(rec['died_holding'], `${path}.died_holding`),
+    n_stretches: expectCount(rec['n_stretches'], `${path}.n_stretches`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
+    share: expectRatio(rec['share'], `${path}.share`),
+    mean_hold_s: expectNonNegative(rec['mean_hold_s'], `${path}.mean_hold_s`),
+    op_kills: expectCount(rec['op_kills'], `${path}.op_kills`),
+    died_holding: expectCount(rec['died_holding'], `${path}.died_holding`),
     aggression: validateAggression(rec['aggression'], `${path}.aggression`),
     top_holder: expectString(rec['top_holder'], `${path}.top_holder`),
     top_agent: expectString(rec['top_agent'], `${path}.top_agent`),
@@ -539,14 +638,14 @@ function validateOpWindowStat(value: unknown, path: string): OpWindowStat {
   const calloutsArr = expectArray(rec['callouts'], `${path}.callouts`);
   return {
     window: validateOpWindowName(rec['window'], `${path}.window`),
-    n_stretches: expectNumber(rec['n_stretches'], `${path}.n_stretches`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
-    mean_hold_s: expectNumber(rec['mean_hold_s'], `${path}.mean_hold_s`),
-    op_kills: expectNumber(rec['op_kills'], `${path}.op_kills`),
-    died_holding: expectNumber(rec['died_holding'], `${path}.died_holding`),
-    aggressive_count: expectNumber(rec['aggressive_count'], `${path}.aggressive_count`),
-    passive_count: expectNumber(rec['passive_count'], `${path}.passive_count`),
+    n_stretches: expectCount(rec['n_stretches'], `${path}.n_stretches`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
+    mean_hold_s: expectNonNegative(rec['mean_hold_s'], `${path}.mean_hold_s`),
+    op_kills: expectCount(rec['op_kills'], `${path}.op_kills`),
+    died_holding: expectCount(rec['died_holding'], `${path}.died_holding`),
+    aggressive_count: expectCount(rec['aggressive_count'], `${path}.aggressive_count`),
+    passive_count: expectCount(rec['passive_count'], `${path}.passive_count`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
     clusters: clustersArr.map((item, idx) => validateOpWindowCluster(item, `${path}.clusters[${idx}]`)),
     callouts: calloutsArr.map((item, idx) => validateOpWindowCluster(item, `${path}.callouts[${idx}]`)),
@@ -558,9 +657,9 @@ function validateOpHandoffStat(value: unknown, path: string): OpHandoffStat {
   return {
     from_player: expectString(rec['from_player'], `${path}.from_player`),
     to_player: expectString(rec['to_player'], `${path}.to_player`),
-    n: expectNumber(rec['n'], `${path}.n`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    n: expectCount(rec['n'], `${path}.n`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
   };
 }
 
@@ -571,15 +670,20 @@ export function validateOpMapProfile(raw: unknown): OpMapProfile {
   const holdersArr = expectArray(rec['holders'], 'opProfile.holders');
   const windowsArr = expectArray(rec['windows'], 'opProfile.windows');
   const handoffsArr = expectArray(rec['handoffs'], 'opProfile.handoffs');
+  const rawStretches = expectCount(rec['raw_stretches'], 'opProfile.raw_stretches');
+  const mergedStretches = expectCount(rec['merged_stretches'], 'opProfile.merged_stretches');
+  if (mergedStretches > rawStretches) {
+    throw new SchemaError('opProfile', `merged_stretches (${mergedStretches}) exceeds raw_stretches (${rawStretches})`);
+  }
 
   return {
     team_id: expectString(rec['team_id'], 'opProfile.team_id'),
     team_name: expectString(rec['team_name'], 'opProfile.team_name'),
     map: expectString(rec['map'], 'opProfile.map'),
-    width_bins: expectNumber(rec['width_bins'], 'opProfile.width_bins'),
+    width_bins: expectPositiveInt(rec['width_bins'], 'opProfile.width_bins'),
     bounds: validateBounds(rec['bounds'], 'opProfile.bounds'),
-    raw_stretches: expectNumber(rec['raw_stretches'], 'opProfile.raw_stretches'),
-    merged_stretches: expectNumber(rec['merged_stretches'], 'opProfile.merged_stretches'),
+    raw_stretches: rawStretches,
+    merged_stretches: mergedStretches,
     buy_rates: buyRatesArr.map((item, idx) => validateWeaponBuyRate(item, `opProfile.buy_rates[${idx}]`)),
     player_buy_rates: playerBuyArr.map((item, idx) =>
       validatePlayerWeaponBuyRate(item, `opProfile.player_buy_rates[${idx}]`),
@@ -592,27 +696,38 @@ export function validateOpMapProfile(raw: unknown): OpMapProfile {
 
 function validatePistolSideStat(value: unknown, path: string): PistolSideStat {
   const rec = expectRecord(value, path);
-  return {
+  const stat: PistolSideStat = {
     side: validateSide(rec['side'], `${path}.side`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    wins: expectNumber(rec['wins'], `${path}.wins`),
-    win_rate: expectNumber(rec['win_rate'], `${path}.win_rate`),
-    first_duel_wins: expectNumber(rec['first_duel_wins'], `${path}.first_duel_wins`),
-    first_duel_total: expectNumber(rec['first_duel_total'], `${path}.first_duel_total`),
-    first_duel_win_rate: expectNumber(rec['first_duel_win_rate'], `${path}.first_duel_win_rate`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    wins: expectCount(rec['wins'], `${path}.wins`),
+    win_rate: expectRatio(rec['win_rate'], `${path}.win_rate`),
+    first_duel_wins: expectCount(rec['first_duel_wins'], `${path}.first_duel_wins`),
+    first_duel_total: expectCount(rec['first_duel_total'], `${path}.first_duel_total`),
+    first_duel_win_rate: expectRatio(rec['first_duel_win_rate'], `${path}.first_duel_win_rate`),
     first_duel_low_sample: expectBoolean(rec['first_duel_low_sample'], `${path}.first_duel_low_sample`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
   };
+  if (stat.wins > stat.n_rounds) {
+    throw new SchemaError(path, `wins (${stat.wins}) exceeds n_rounds (${stat.n_rounds})`);
+  }
+  if (stat.first_duel_wins > stat.first_duel_total) {
+    throw new SchemaError(path, `first_duel_wins (${stat.first_duel_wins}) exceeds first_duel_total (${stat.first_duel_total})`);
+  }
+  return stat;
 }
 
 function validatePistolWeaponStat(value: unknown, path: string): PistolWeaponStat {
   const rec = expectRecord(value, path);
-  return {
+  const stat: PistolWeaponStat = {
     weapon: expectString(rec['weapon'], `${path}.weapon`),
-    kills: expectNumber(rec['kills'], `${path}.kills`),
-    total_kills: expectNumber(rec['total_kills'], `${path}.total_kills`),
-    share: expectNumber(rec['share'], `${path}.share`),
+    kills: expectCount(rec['kills'], `${path}.kills`),
+    total_kills: expectCount(rec['total_kills'], `${path}.total_kills`),
+    share: expectRatio(rec['share'], `${path}.share`),
   };
+  if (stat.kills > stat.total_kills) {
+    throw new SchemaError(path, `kills (${stat.kills}) exceeds total_kills (${stat.total_kills})`);
+  }
+  return stat;
 }
 
 function validatePistolMapProfile(value: unknown, path: string): PistolMapProfile {
@@ -621,8 +736,8 @@ function validatePistolMapProfile(value: unknown, path: string): PistolMapProfil
   const topWeaponsArr = expectArray(rec['top_weapons'], `${path}.top_weapons`);
   return {
     map_name: expectString(rec['map_name'], `${path}.map_name`),
-    total_pistol_rounds: expectNumber(rec['total_pistol_rounds'], `${path}.total_pistol_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    total_pistol_rounds: expectCount(rec['total_pistol_rounds'], `${path}.total_pistol_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
     by_side: bySideArr.map((item, idx) => validatePistolSideStat(item, `${path}.by_side[${idx}]`)),
     top_weapons: topWeaponsArr.map((item, idx) =>
@@ -698,7 +813,7 @@ export function validateTeamCounterPlan(raw: unknown): TeamCounterPlan {
   return {
     team_id: expectString(rec['team_id'], 'counter.team_id'),
     team_name: expectString(rec['team_name'], 'counter.team_name'),
-    min_support: expectNumber(rec['min_support'], 'counter.min_support'),
+    min_support: expectRatio(rec['min_support'], 'counter.min_support'),
     min_rounds: expectCount(rec['min_rounds'], 'counter.min_rounds'),
     cards: cardsArr.map((item, idx) => validateCounterCard(item, `counter.cards[${idx}]`)),
   };
@@ -706,29 +821,33 @@ export function validateTeamCounterPlan(raw: unknown): TeamCounterPlan {
 
 function validateReadableHabit(value: unknown, path: string): ReadableHabit {
   const rec = expectRecord(value, path);
-  return {
+  const habit: ReadableHabit = {
     player: expectString(rec['player'], `${path}.player`),
     agent: expectString(rec['agent'], `${path}.agent`),
     ability: expectString(rec['ability'], `${path}.ability`),
     callout: expectString(rec['callout'], `${path}.callout`),
     cx: expectNumber(rec['cx'], `${path}.cx`),
     cy: expectNumber(rec['cy'], `${path}.cy`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    denom_rounds: expectNumber(rec['denom_rounds'], `${path}.denom_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
-    share: expectNumber(rec['share'], `${path}.share`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    denom_rounds: expectCount(rec['denom_rounds'], `${path}.denom_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
+    share: expectRatio(rec['share'], `${path}.share`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
   };
+  if (habit.n_rounds > habit.denom_rounds) {
+    throw new SchemaError(path, `n_rounds (${habit.n_rounds}) exceeds denom_rounds (${habit.denom_rounds})`);
+  }
+  return habit;
 }
 
 function validateSelfScoutSide(value: unknown, path: string): SelfScoutSide {
   const rec = expectRecord(value, path);
   const habitsArr = expectArray(rec['top_readable_habits'], `${path}.top_readable_habits`);
   return {
-    entropy_norm: expectNullableNumber(rec['entropy_norm'], `${path}.entropy_norm`),
-    n_clusters: expectNumber(rec['n_clusters'], `${path}.n_clusters`),
-    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
-    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    entropy_norm: expectNullableRatio(rec['entropy_norm'], `${path}.entropy_norm`),
+    n_clusters: expectCount(rec['n_clusters'], `${path}.n_clusters`),
+    n_rounds: expectCount(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectCount(rec['n_matches'], `${path}.n_matches`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
     top_readable_habits: habitsArr.map((item, idx) =>
       validateReadableHabit(item, `${path}.top_readable_habits[${idx}]`),

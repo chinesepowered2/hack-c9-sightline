@@ -125,3 +125,71 @@ describe('URL filter codec', () => {
     expect(decoded.minSample).toBe(defaults.minSample);
   });
 });
+
+describe('URL hardening', () => {
+  it('encodes cleared abilities and round types as explicit none', () => {
+    const base: FilterState = {
+      ...getDefaultFilters(SYNTHETIC_MANIFEST),
+      abilities: ['recon-bolt'],
+      roundTypes: ['full'],
+    };
+    const cleared: FilterState = { ...base, abilities: [], roundTypes: [] };
+    const encoded = encodeFilters(cleared, base);
+    expect(encoded).toContain('abilities=none');
+    expect(encoded).toContain('rt=none');
+    const decoded = decodeFilters(encoded, base, SYNTHETIC_MANIFEST);
+    expect(decoded.abilities).toEqual([]);
+    expect(decoded.roundTypes).toEqual([]);
+  });
+
+  it('falls back to defaults when any list token is invalid', () => {
+    const defaults = getDefaultFilters(SYNTHETIC_MANIFEST);
+    const decoded = decodeFilters(
+      '?groups=sentinel,bogus&rt=full,nope&abilities=recon-bolt,..%2Fetc',
+      defaults,
+      SYNTHETIC_MANIFEST,
+    );
+    expect(decoded.abilityGroups).toEqual(defaults.abilityGroups);
+    expect(decoded.roundTypes).toEqual(defaults.roundTypes);
+    expect(decoded.abilities).toEqual(defaults.abilities);
+  });
+
+  it('rejects unknown and traversal team/map values with safe fallback', () => {
+    const defaults = getDefaultFilters(SYNTHETIC_MANIFEST);
+    const unknown = decodeFilters('?team=999999&map=not-a-map', defaults, SYNTHETIC_MANIFEST);
+    expect(unknown.teamId).toBe(defaults.teamId);
+    expect(unknown.map).toBe(defaults.map);
+
+    const traversal = `?team=${encodeURIComponent('../../etc')}&map=${encodeURIComponent('../secret')}`;
+    const withManifest = decodeFilters(traversal, defaults, SYNTHETIC_MANIFEST);
+    expect(withManifest.teamId).toBe(defaults.teamId);
+    expect(withManifest.map).toBe(defaults.map);
+    const withoutManifest = decodeFilters(traversal, defaults);
+    expect(withoutManifest.teamId).toBe(defaults.teamId);
+    expect(withoutManifest.map).toBe(defaults.map);
+  });
+
+  it('repairs a team-map combination the team never plays', () => {
+    const defaults = getDefaultFilters(SYNTHETIC_MANIFEST);
+    const mismatch = decodeFilters('?team=100&map=haven', defaults, SYNTHETIC_MANIFEST);
+    expect(mismatch.teamId).toBe('100');
+    expect(mismatch.map).toBe('pearl');
+    const teamOnly = decodeFilters('?team=100', defaults, SYNTHETIC_MANIFEST);
+    expect(teamOnly.map).toBe('pearl');
+  });
+
+  it('accepts apostrophe ability tokens and round-trips cleared groups', () => {
+    const defaults = getDefaultFilters(SYNTHETIC_MANIFEST);
+    const decoded = decodeFilters(
+      `?abilities=${encodeURIComponent("hunter's-fury,viper's-pit")}`,
+      defaults,
+      SYNTHETIC_MANIFEST,
+    );
+    expect(decoded.abilities).toEqual(["hunter's-fury", "viper's-pit"]);
+
+    const cleared: FilterState = { ...defaults, abilityGroups: [] };
+    const decodedCleared = decodeFilters(encodeFilters(cleared, defaults), defaults, SYNTHETIC_MANIFEST);
+    expect(decodedCleared.abilityGroups).toEqual([]);
+  });
+});
+

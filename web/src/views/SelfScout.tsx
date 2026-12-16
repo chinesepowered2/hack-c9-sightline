@@ -8,6 +8,7 @@ import {
   CLOUD9_GC_TEAM_ID,
   CLOUD9_MAIN_TEAM_ID,
   formatTeamLabel,
+  getDefaultFilters,
   pickMostPlayedMap,
   type FilterState,
 } from '../state/filters';
@@ -21,7 +22,6 @@ export interface SelfScoutProps {
   readonly onChangeSelfScoutTeam: (teamId: string) => void;
   readonly onChangeSelfScoutSide: (side: SideValue) => void;
   readonly onChangeFilters: (updater: (prev: FilterState) => FilterState) => void;
-  readonly onResetFilters: () => void;
 }
 
 const ENTROPY_FORMULA_TOOLTIP =
@@ -39,7 +39,6 @@ export function SelfScout({
   onChangeSelfScoutTeam,
   onChangeSelfScoutSide,
   onChangeFilters,
-  onResetFilters,
 }: SelfScoutProps) {
   const [profile, setProfile] = useState<TeamSelfScout | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -58,9 +57,16 @@ export function SelfScout({
   );
 
   const activeTeam = useMemo(() => {
-    const found = cloud9Teams.find((t) => t.team_id === selfScoutTeamId);
+    const found = manifest.teams.find((t) => t.team_id === selfScoutTeamId);
     return found ?? cloud9Teams[0];
-  }, [cloud9Teams, selfScoutTeamId]);
+  }, [manifest.teams, cloud9Teams, selfScoutTeamId]);
+
+  const teamOptions = useMemo(() => {
+    if (activeTeam === undefined || cloud9Teams.some((t) => t.team_id === activeTeam.team_id)) {
+      return cloud9Teams;
+    }
+    return [...cloud9Teams, activeTeam];
+  }, [cloud9Teams, activeTeam]);
 
   const activeTeamId = activeTeam?.team_id ?? selfScoutTeamId;
   const availableMaps = activeTeam ? activeTeam.maps : Object.keys(manifest.maps).sort();
@@ -124,23 +130,36 @@ export function SelfScout({
   );
 
   const handleAtlasFilterChange = (updater: (prev: FilterState) => FilterState): void => {
-    onChangeFilters((prev) => {
-      const next = updater({
-        ...prev,
-        teamId: activeTeamId,
-        map: activeMap,
-        side: selfScoutSide,
-      });
-      if (next.side === 'attacker' || next.side === 'defender') {
-        if (next.side !== selfScoutSide) {
-          onChangeSelfScoutSide(next.side);
-        }
-      }
-      return {
-        ...next,
-        teamId: prev.teamId,
-      };
-    });
+    const next = updater(atlasFilters);
+    if ((next.side === 'attacker' || next.side === 'defender') && next.side !== selfScoutSide) {
+      onChangeSelfScoutSide(next.side);
+    }
+    onChangeFilters((prev) => ({
+      ...next,
+      teamId: prev.teamId,
+    }));
+  };
+
+  const handleResetFilters = (): void => {
+    const base = getDefaultFilters(manifest);
+    onChangeFilters((prev) => ({
+      ...prev,
+      layer: base.layer,
+      abilityGroups: base.abilityGroups,
+      abilities: base.abilities,
+      roundTypes: base.roundTypes,
+      phase: base.phase,
+      tMin: base.tMin,
+      tMax: base.tMax,
+      playerId: undefined,
+      agent: undefined,
+      patch: undefined,
+      event: undefined,
+      year: undefined,
+      opponent: undefined,
+      minSample: base.minSample,
+      includeLowSample: base.includeLowSample,
+    }));
   };
 
   const teamHeading = activeTeam ? formatTeamLabel(activeTeam) : activeTeamId;
@@ -158,7 +177,7 @@ export function SelfScout({
             value={activeTeamId}
             onChange={(e) => onChangeSelfScoutTeam(e.target.value)}
           >
-            {cloud9Teams.map((team) => (
+            {teamOptions.map((team) => (
               <option key={team.team_id} value={team.team_id}>
                 {formatTeamLabel(team)}
               </option>
@@ -351,7 +370,7 @@ export function SelfScout({
           manifest={manifest}
           filters={atlasFilters}
           onChangeFilters={handleAtlasFilterChange}
-          onResetFilters={onResetFilters}
+          onResetFilters={handleResetFilters}
           embedded
         />
       </section>

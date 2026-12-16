@@ -17,7 +17,7 @@ interface ShellProps {
 
 function SightlineShell({ manifest }: ShellProps) {
   const defaults = useMemo(() => getDefaultAppUrlState(manifest), [manifest]);
-  const [urlState, setUrlState, resetFilters] = useAppUrlState(defaults);
+  const [urlState, setUrlState, resetFilters] = useAppUrlState(defaults, manifest);
   const [aboutOpen, setAboutOpen] = useState<boolean>(false);
 
   const summary = `${manifest.counts.teams} teams | ${manifest.counts.maps} maps | v${manifest.code_version}`;
@@ -98,7 +98,6 @@ function SightlineShell({ manifest }: ShellProps) {
             setUrlState((prev) => ({ ...prev, selfScoutSide }))
           }
           onChangeFilters={handleChangeFilters}
-          onResetFilters={resetFilters}
         />
       ) : null}
 

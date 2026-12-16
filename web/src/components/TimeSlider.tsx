@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface TimeSliderProps {
   readonly tMin: number;
@@ -8,12 +8,22 @@ export interface TimeSliderProps {
 
 export function TimeSlider({ tMin, tMax, onChange }: TimeSliderProps) {
   const [playing, setPlaying] = useState(false);
+  const onChangeRef = useRef(onChange);
+  const tMaxRef = useRef(tMax);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    tMaxRef.current = tMax;
+  }, [tMax]);
 
   useEffect(() => {
     if (!playing) return;
     const timer = window.setInterval(() => {
-      const nextMax = tMax >= 100 ? 10 : tMax + 10;
-      onChange(0, nextMax);
+      const nextMax = tMaxRef.current >= 100 ? 10 : tMaxRef.current + 10;
+      onChangeRef.current(0, nextMax);
       if (nextMax >= 100) {
         setPlaying(false);
       }
@@ -21,7 +31,7 @@ export function TimeSlider({ tMin, tMax, onChange }: TimeSliderProps) {
     return () => {
       window.clearInterval(timer);
     };
-  }, [playing, tMax, onChange]);
+  }, [playing]);
 
   const handlePlayToggle = (): void => {
     if (playing) {

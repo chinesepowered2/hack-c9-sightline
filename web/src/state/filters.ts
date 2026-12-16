@@ -126,14 +126,35 @@ function isRoundType(value: string): value is RoundType {
   return value === 'pistol' || value === 'eco' || value === 'half' || value === 'full';
 }
 
-function parseList(raw: string | null): string[] {
-  if (raw === null || raw.trim() === '' || raw === 'none') {
+const SAFE_TOKEN = /^[A-Za-z0-9_-]+$/;
+const ABILITY_TOKEN = /^[A-Za-z0-9_'-]+$/;
+
+export function isSafeToken(value: string): boolean {
+  return SAFE_TOKEN.test(value);
+}
+
+function isAbilityToken(value: string): boolean {
+  return ABILITY_TOKEN.test(value);
+}
+
+function decodeTokenList<T extends string>(
+  raw: string | null,
+  isValid: (s: string) => boolean,
+  fallback: readonly T[],
+): readonly T[] {
+  if (raw === null) {
+    return fallback;
+  }
+  const trimmed = raw.trim();
+  if (trimmed === '' || trimmed === 'none') {
     return [];
   }
-  return raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  const tokens = trimmed.split(',').map((s) => s.trim());
+  const valid = tokens.filter((s): s is T => isValid(s));
+  if (valid.length !== tokens.length) {
+    return fallback;
+  }
+  return Array.from(new Set(valid)).sort();
 }
 
 export function encodeFilters(state: FilterState, defaults: FilterState): string {
@@ -157,15 +178,11 @@ export function encodeFilters(state: FilterState, defaults: FilterState): string
   }
   if (!sameStringSet(state.abilities, defaults.abilities)) {
     const sorted = [...state.abilities].sort();
-    if (sorted.length > 0) {
-      params.set('abilities', sorted.join(','));
-    }
+    params.set('abilities', sorted.length > 0 ? sorted.join(',') : 'none');
   }
   if (!sameStringSet(state.roundTypes, defaults.roundTypes)) {
     const sorted = [...state.roundTypes].sort();
-    if (sorted.length > 0) {
-      params.set('rt', sorted.join(','));
-    }
+    params.set('rt', sorted.length > 0 ? sorted.join(',') : 'none');
   }
   if (state.phase !== defaults.phase) {
     params.set('phase', state.phase);
@@ -204,12 +221,35 @@ export function encodeFilters(state: FilterState, defaults: FilterState): string
   return params.toString();
 }
 
-export function decodeFilters(search: string, defaults: FilterState): FilterState {
+export function decodeFilters(
+  search: string,
+  defaults: FilterState,
+  manifest?: Manifest,
+): FilterState {
   const cleaned = search.startsWith('?') ? search.slice(1) : search;
   const params = new URLSearchParams(cleaned);
 
-  const teamId = params.get('team')?.trim() || defaults.teamId;
-  const map = params.get('map')?.trim() || defaults.map;
+  const teamRaw = params.get('team')?.trim() ?? '';
+  const teamId =
+    teamRaw !== '' &&
+    isSafeToken(teamRaw) &&
+    (manifest === undefined || manifest.teams.some((t) => t.team_id === teamRaw))
+      ? teamRaw
+      : defaults.teamId;
+
+  const mapRaw = params.get('map')?.trim() ?? '';
+  let map =
+    mapRaw !== '' &&
+    isSafeToken(mapRaw) &&
+    (manifest === undefined || manifest.maps[mapRaw] !== undefined)
+      ? mapRaw
+      : defaults.map;
+  if (manifest !== undefined) {
+    const team = manifest.teams.find((t) => t.team_id === teamId);
+    if (team !== undefined && team.maps.length > 0 && !team.maps.includes(map)) {
+      map = pickMostPlayedMap(team, manifest);
+    }
+  }
 
   const sideRaw = params.get('side');
   const side: SideFilter =
@@ -218,24 +258,9 @@ export function decodeFilters(search: string, defaults: FilterState): FilterStat
   const layerRaw = params.get('layer');
   const layer: LayerType = layerRaw === 'cast' || layerRaw === 'landing' ? layerRaw : defaults.layer;
 
-  let abilityGroups: readonly AbilityGroup[] = defaults.abilityGroups;
-  if (params.has('groups')) {
-    const raw = params.get('groups');
-    if (raw === 'none' || raw === '') {
-      abilityGroups = [];
-    } else {
-      const parsed = parseList(raw).filter(isAbilityGroup);
-      abilityGroups = Array.from(new Set(parsed)).sort();
-    }
-  }
-
-  const abilities = params.has('abilities')
-    ? Array.from(new Set(parseList(params.get('abilities')))).sort()
-    : defaults.abilities;
-
-  const roundTypes: readonly RoundType[] = params.has('rt')
-    ? Array.from(new Set(parseList(params.get('rt')).filter(isRoundType))).sort()
-    : defaults.roundTypes;
+  const abilityGroups = decodeTokenList(params.get('groups'), isAbilityGroup, defaults.abilityGroups);
+  const abilities = decodeTokenList(params.get('abilities'), isAbilityToken, defaults.abilities);
+  const roundTypes = decodeTokenList(params.get('rt'), isRoundType, defaults.roundTypes);
 
   const phaseRaw = params.get('phase');
   const phase: PhaseFilter =

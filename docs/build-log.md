@@ -2,6 +2,46 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 11: geometry, accessibility, URL hardening, validator ranges (conductor)
+
+- Aspect-preserving map projection: computeDrawRect letterboxes the map's real bounds inside the
+  square canvas (separate x/y scales, centered), both renderers pass bounds, hit testing and the
+  fingerprint spread ellipse scale per axis. Bind's 16000x13350 world no longer squashes into a
+  square; coords vitest proves equal world dx/dy map to proportional pixel distances and circles
+  stay circles.
+- Ability groups rewritten against real kits: shock-bolt, guided-salvo, seize, boom-bot and
+  hot-hands are stalls (damage/area denial per the brief's five-group taxonomy), dizzy and paranoia
+  are flashes, trailblazer stays recon, stim-beacon is other. 111 exported ids pinned in a coverage
+  test; semantics documented in methodology section 7. The brief names five groups and no "Damage"
+  chip exists in idea.md's filter list, so the task's damage examples fold into stalls; conductor
+  decision, disclosed here and in the methodology.
+- URL hardening: team/map/cMap/rMaps/ssTeam are validated against the manifest (safe charset,
+  known ids, per-team maps, selfscout file presence) with safe fallbacks, traversal strings like
+  ../x fall back instead of fetching, every loader path segment is encodeURIComponent-ed, cleared
+  abilities/roundTypes encode as explicit none, and any invalid token in a list param falls back
+  to defaults for the whole list. ssTeam now accepts any team with a selfscout file, and the
+  self-scout selector lists that team alongside the C9 rosters.
+- Hook purity: useAppUrlState computes next state from a ref outside setState (StrictMode-safe),
+  URL sync happens in the handler; SelfScout's side sync moved out of the filter updater; the dead
+  useFilters.ts was deleted after a reference check; the embedded Atlas reset is self-scout-specific
+  (keeps team/map/side, resets utility filters only).
+- Accessibility: phase/layer radiogroups and Op window tablist get roving tabindex with
+  wrap-around arrow keys, AboutModal traps Tab and restores focus to its opener, the decorative op
+  canvas loses its tab stop (role=img), and TimeSlider playback keeps one interval across parent
+  re-renders (refs for onChange/tMax). Playwright gained a keyboard-only assertion: ArrowRight
+  selects Pre-plant from the phase radiogroup and the URL reflects it.
+- Validators: missing nullable keys throw while explicit null passes; integer counts >= 0, ratios
+  and entropy in [0,1], numerator <= denominator everywhere (fingerprints, habits, buys, pistol
+  wins/duels/kills, coverage, merged <= raw stretches); positive-integer bins and min_sample;
+  ordered bounds; density bytes in [0,255]; time_bucket against the explicit allowlist including
+  freeze and 90+; duplicate group ids and orphan cells rejected. Bucket point queries are half-open
+  (t=10 belongs to 10-20 only) and unknown buckets never match.
+- Verified: tsc clean, vitest 65/65 (22 new: coords 4, abilities 3, URL hardening 7, validator
+  rejection classes 8), Playwright pass including the keyboard assertion, JetBrains IDE MCP
+  get_file_problems on coords.ts and validators.ts returned zero errors. Pipeline untouched
+  (web-only milestone), CODE_VERSION stays 0.4.0, export unchanged; pytest/ruff/mypy and the
+  data-policy test re-run as repo rules require.
+
 ## 2026-12-16 Milestone 10: web correctness, honest denominators, data-driven defaults (conductor)
 
 - Denominators now name what they count: resolveDenominator walks only exact margins

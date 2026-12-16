@@ -8,7 +8,7 @@ import type {
   OpWindowCluster,
 } from '../data/types';
 import { rgbToCss, sampleColormap } from './colormaps';
-import { computeDrawRect, mapToCanvas, type DrawRect } from './coords';
+import { computeDrawRect, mapToCanvas, xScale, yScale, type DrawRect } from './coords';
 
 export interface RenderHeatmapOptions {
   readonly canvas: HTMLCanvasElement;
@@ -46,8 +46,8 @@ function drawDensityBase(
   const { width, height, values } = density;
   if (width <= 0 || height <= 0) return;
 
-  const cellW = rect.size / width;
-  const cellH = rect.size / height;
+  const cellW = rect.width / width;
+  const cellH = rect.height / height;
 
   for (let iy = 0; iy < height; iy += 1) {
     const drawRow = height - 1 - iy;
@@ -70,7 +70,7 @@ function drawDensityBase(
 function drawGridFrame(ctx: CanvasRenderingContext2D, rect: DrawRect): void {
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(rect.x, rect.y, rect.size, rect.size);
+  ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
 function drawHeatCells(
@@ -87,7 +87,7 @@ function drawHeatCells(
   if (cells.length === 0 || maxWeight <= 0 || widthBins <= 0) return;
 
   const colormap = layer === 'cast' ? 'viridis' : 'cividis';
-  const cellSize = rect.size / widthBins;
+  const cellSize = rect.width / widthBins;
   const half = cellSize / 2;
 
   for (const cell of cells) {
@@ -142,15 +142,15 @@ function drawFingerprintMarker(
   rect: DrawRect,
 ): void {
   const pos = mapToCanvas(fp.cx, fp.cy, bounds, rect);
-  const spanX = Math.max(1, bounds.max_x - bounds.min_x);
-  const spreadPx = (fp.spread_cm / spanX) * rect.size;
-  const radius = Math.max(14, Math.min(48, spreadPx));
+  const rx = Math.max(14, Math.min(48, fp.spread_cm * xScale(bounds, rect)));
+  const ry = Math.max(14, Math.min(48, fp.spread_cm * yScale(bounds, rect)));
+  const radius = Math.max(rx, ry);
 
   ctx.save();
   ctx.strokeStyle = '#38bdf8';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(pos.px, pos.py, radius, 0, Math.PI * 2);
+  ctx.ellipse(pos.px, pos.py, rx, ry, 0, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
@@ -164,7 +164,7 @@ function drawFingerprintMarker(
   const badge = `n=${fp.n_rounds}/${fp.denom_rounds}`;
   ctx.font = '600 11px "IBM Plex Mono", monospace';
   const tw = ctx.measureText(badge).width;
-  const bx = Math.min(rect.x + rect.size - tw - 12, Math.max(rect.x + 4, pos.px + radius + 6));
+  const bx = Math.min(rect.x + rect.width - tw - 12, Math.max(rect.x + 4, pos.px + radius + 6));
   const by = Math.max(rect.y + 18, pos.py - 6);
 
   ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -209,8 +209,8 @@ function drawCallouts(
     let chosenY = pos.py - 10;
 
     for (const [ox, oy] of offsets) {
-      const candX = Math.max(rect.x + 4, Math.min(rect.x + rect.size - tw - 4, pos.px + ox - tw / 2));
-      const candY = Math.max(rect.y + 10, Math.min(rect.y + rect.size - 10, pos.py + oy));
+      const candX = Math.max(rect.x + 4, Math.min(rect.x + rect.width - tw - 4, pos.px + ox - tw / 2));
+      const candY = Math.max(rect.y + 10, Math.min(rect.y + rect.height - 10, pos.py + oy));
       const box: PlacedLabel = { x: candX - 3, y: candY - th / 2, w: tw + 6, h: th };
       if (!placed.some((p) => overlaps(p, box))) {
         chosenX = candX;
@@ -238,7 +238,7 @@ export function renderHeatmapCanvas(opts: RenderHeatmapOptions): DrawRect {
   }
 
   const ctx = canvas.getContext('2d');
-  const rect = computeDrawRect(width, height, 20);
+  const rect = computeDrawRect(width, height, 20, opts.bounds);
   if (ctx === null) {
     return rect;
   }
@@ -294,7 +294,7 @@ export function renderOpSetupCanvas(opts: RenderOpSetupOptions): DrawRect {
   }
 
   const ctx = canvas.getContext('2d');
-  const rect = computeDrawRect(width, height, 20);
+  const rect = computeDrawRect(width, height, 20, opts.bounds);
   if (ctx === null) {
     return rect;
   }
@@ -350,8 +350,8 @@ export function renderOpSetupCanvas(opts: RenderOpSetupOptions): DrawRect {
     const label = `${Math.round(cluster.share * 100)}% (n=${cluster.n_rounds} rounds)`;
     ctx.font = '600 11px "IBM Plex Mono", monospace';
     const tw = ctx.measureText(label).width;
-    const bx = Math.min(rect.x + rect.size - tw - 10, Math.max(rect.x + 6, pos.px + radius + 6));
-    const by = Math.max(rect.y + 18, Math.min(rect.y + rect.size - 8, pos.py + 4));
+    const bx = Math.min(rect.x + rect.width - tw - 10, Math.max(rect.x + 6, pos.px + radius + 6));
+    const by = Math.max(rect.y + 18, Math.min(rect.y + rect.height - 8, pos.py + 4));
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
     ctx.fillRect(bx - 4, by - 12, tw + 8, 17);

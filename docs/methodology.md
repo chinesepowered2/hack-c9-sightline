@@ -129,9 +129,27 @@ Cell tooltips count casts, not rounds ("12 casts / 87 rounds"), because a round 
 Counter-plan cards require support >= 60% AND >= 10 rounds and are pure deterministic templates over the
 aggregates; the exact scoring rules, including the first-contact cutoff and the predictability score,
 are in section 9. Cast time buckets are freeze, 0-10 through 80-90, and an open-ended 90+ (post-plant
-casts past 100 s stay in 90+, never clamped into a 90-100 box). Phase margins count round-sides: every
+casts past 100 s stay in 90+, never clamped into a 90-100 box). Bucket boundaries are half-open
+(start <= t < end), so a cast at exactly 10 s belongs to 10-20 only; freeze covers t <= 0, 90+ covers
+t >= 90, and a bucket label outside this allowlist never matches and is rejected by the web
+validators. Phase margins count round-sides: every
 round has a pre-plant phase, so "side:pre" counts all rounds on that side while "side:post" counts
 only rounds that reached a plant; the two intentionally differ.
+
+The Atlas ability filter uses the five groups named in the brief plus "other", and the mapping is
+plain data keyed by the hyphenated ability ids present in the exports (web/src/data/abilities.ts).
+Semantics: sentinel = placeable traps, walls and lockdown-style site anchors (trapwire, alarmbot,
+turret, cyber-cage, barrier-mesh, gravnet, the Vyse and Deadlock kits); recon = information gathering
+(recon-bolt, owl-drone, haunt, prowler, spycam, seekers, wingman, trailblazer); smokes = vision
+blockers including smoke walls (sky-smoke, dark-cover, toxic-screen, blaze, fast-lane, cove);
+stalls = reactive area denial and damage utility, which folds the brief's damage examples into the
+stall role (slows and decay like slow-orb, seize and undercut, mollies like hot-hands, incendiary,
+snake-bite, paint-shells and nanoswarm, and area-damage ultimates like hunter's-fury, rolling-thunder
+and orbital-strike); flashes = hard flashes and blinds (curveball, dizzy, flashpoint, flash-drive,
+guiding-light, paranoia, leer, blindside). Movement, heals, weapon equips and single-target duels
+(tailwind, blast-pack, healing-orb, headhunter, kill-contract) stay "other" and remain selectable.
+A vitest table asserts every one of the 111 exported ability ids resolves to its intended group, so
+a kit change or new agent shows up as a failing coverage test, not a silent "other".
 
 ## 8. What ships to the browser
 
@@ -140,7 +158,10 @@ cluster centers with support >= 4, and window summaries. No raw event rows, no p
 GRID UUID identifiers (players appear by display name, teams by public numeric id). Every data file is
 gzipped (`<name>.json.gz`, level 9, mtime 0 for reproducible bytes); only `manifest.json` stays plain and
 declares `"compression": "gzip"`. The loader decompresses in the browser with DecompressionStream and
-also accepts hosts that transparently decode `.gz` responses. The full-corpus export is 818 files,
+also accepts hosts that transparently decode `.gz` responses. URL state is validated against the
+manifest before any fetch: team ids, map ids, per-team map lists and self-scout file availability,
+with safe-charset checks and fallbacks for anything unknown, and every dynamic path segment is
+URL-encoded. The full-corpus export is 818 files,
 about 7.0 MB compressed, with no pruned dimensions. An automated test enforces docs/data-policy.md on
 every export, decompressing transparently and keeping every assertion.
 
