@@ -1,6 +1,8 @@
 import type {
+  AggressionKind,
   Bounds,
   Callout,
+  CounterCard,
   CubeCell,
   CubeGroup,
   CubeMargins,
@@ -13,11 +15,27 @@ import type {
   ManifestTeam,
   MapCallouts,
   MapDensity,
+  OpHandoffStat,
+  OpHolderStat,
+  OpMapProfile,
+  OpWindowCluster,
+  OpWindowName,
+  OpWindowStat,
   PhaseValue,
+  PistolMapProfile,
+  PistolSideStat,
+  PistolWeaponStat,
+  PlayerWeaponBuyRate,
+  ReadableHabit,
   RoundType,
+  SelfScoutSide,
   SideValue,
+  TeamCounterPlan,
   TeamMapBundle,
+  TeamPistolProfile,
+  TeamSelfScout,
   ValidationRow,
+  WeaponBuyRate,
 } from './types';
 
 export class SchemaError extends Error {
@@ -371,5 +389,280 @@ export function validateTeamMapBundle(raw: unknown): TeamMapBundle {
     fingerprint_coverage: covArr.map((item, idx) =>
       validateFingerprintCoverage(item, `teamMap.fingerprint_coverage[${idx}]`),
     ),
+  };
+}
+
+function expectNullableString(value: unknown, path: string): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return expectString(value, path);
+}
+
+function validateOpWindowName(value: unknown, path: string): OpWindowName {
+  const s = expectString(value, path);
+  if (s === '0-20' || s === '20-40' || s === '40+') {
+    return s;
+  }
+  throw new SchemaError(path, `expected op window (0-20|20-40|40+), got "${s}"`);
+}
+
+function validateAggression(value: unknown, path: string): AggressionKind {
+  const s = expectString(value, path);
+  if (s === 'aggressive_forward' || s === 'passive_deep') {
+    return s;
+  }
+  throw new SchemaError(path, `expected aggression (aggressive_forward|passive_deep), got "${s}"`);
+}
+
+function validateWeaponBuyRate(value: unknown, path: string): WeaponBuyRate {
+  const rec = expectRecord(value, path);
+  return {
+    round_type: validateRoundType(rec['round_type'], `${path}.round_type`),
+    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    operator_rounds: expectNumber(rec['operator_rounds'], `${path}.operator_rounds`),
+    operator_rate: expectNumber(rec['operator_rate'], `${path}.operator_rate`),
+    odin_rounds: expectNumber(rec['odin_rounds'], `${path}.odin_rounds`),
+    odin_rate: expectNumber(rec['odin_rate'], `${path}.odin_rate`),
+    low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
+  };
+}
+
+function validatePlayerWeaponBuyRate(value: unknown, path: string): PlayerWeaponBuyRate {
+  const rec = expectRecord(value, path);
+  return {
+    player: expectString(rec['player'], `${path}.player`),
+    agent: expectString(rec['agent'], `${path}.agent`),
+    round_type: validateRoundType(rec['round_type'], `${path}.round_type`),
+    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
+    operator_rounds: expectNumber(rec['operator_rounds'], `${path}.operator_rounds`),
+    operator_rate: expectNumber(rec['operator_rate'], `${path}.operator_rate`),
+    odin_rounds: expectNumber(rec['odin_rounds'], `${path}.odin_rounds`),
+    odin_rate: expectNumber(rec['odin_rate'], `${path}.odin_rate`),
+    low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
+  };
+}
+
+function validateOpHolderStat(value: unknown, path: string): OpHolderStat {
+  const rec = expectRecord(value, path);
+  return {
+    player: expectString(rec['player'], `${path}.player`),
+    agent: expectString(rec['agent'], `${path}.agent`),
+    n_stretches: expectNumber(rec['n_stretches'], `${path}.n_stretches`),
+    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+  };
+}
+
+function validateOpWindowCluster(value: unknown, path: string): OpWindowCluster {
+  const rec = expectRecord(value, path);
+  return {
+    cx: expectNumber(rec['cx'], `${path}.cx`),
+    cy: expectNumber(rec['cy'], `${path}.cy`),
+    callout: expectString(rec['callout'], `${path}.callout`),
+    n_stretches: expectNumber(rec['n_stretches'], `${path}.n_stretches`),
+    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    share: expectNumber(rec['share'], `${path}.share`),
+    mean_hold_s: expectNumber(rec['mean_hold_s'], `${path}.mean_hold_s`),
+    op_kills: expectNumber(rec['op_kills'], `${path}.op_kills`),
+    died_holding: expectNumber(rec['died_holding'], `${path}.died_holding`),
+    aggression: validateAggression(rec['aggression'], `${path}.aggression`),
+    top_holder: expectString(rec['top_holder'], `${path}.top_holder`),
+    top_agent: expectString(rec['top_agent'], `${path}.top_agent`),
+    low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
+  };
+}
+
+function validateOpWindowStat(value: unknown, path: string): OpWindowStat {
+  const rec = expectRecord(value, path);
+  const clustersArr = expectArray(rec['clusters'], `${path}.clusters`);
+  return {
+    window: validateOpWindowName(rec['window'], `${path}.window`),
+    n_stretches: expectNumber(rec['n_stretches'], `${path}.n_stretches`),
+    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    mean_hold_s: expectNumber(rec['mean_hold_s'], `${path}.mean_hold_s`),
+    op_kills: expectNumber(rec['op_kills'], `${path}.op_kills`),
+    died_holding: expectNumber(rec['died_holding'], `${path}.died_holding`),
+    aggressive_count: expectNumber(rec['aggressive_count'], `${path}.aggressive_count`),
+    passive_count: expectNumber(rec['passive_count'], `${path}.passive_count`),
+    low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
+    clusters: clustersArr.map((item, idx) => validateOpWindowCluster(item, `${path}.clusters[${idx}]`)),
+  };
+}
+
+function validateOpHandoffStat(value: unknown, path: string): OpHandoffStat {
+  const rec = expectRecord(value, path);
+  return {
+    from_player: expectString(rec['from_player'], `${path}.from_player`),
+    to_player: expectString(rec['to_player'], `${path}.to_player`),
+    n: expectNumber(rec['n'], `${path}.n`),
+    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+  };
+}
+
+export function validateOpMapProfile(raw: unknown): OpMapProfile {
+  const rec = expectRecord(raw, 'opProfile');
+  const buyRatesArr = expectArray(rec['buy_rates'], 'opProfile.buy_rates');
+  const playerBuyArr = expectArray(rec['player_buy_rates'], 'opProfile.player_buy_rates');
+  const holdersArr = expectArray(rec['holders'], 'opProfile.holders');
+  const windowsArr = expectArray(rec['windows'], 'opProfile.windows');
+  const handoffsArr = expectArray(rec['handoffs'], 'opProfile.handoffs');
+
+  return {
+    team_id: expectString(rec['team_id'], 'opProfile.team_id'),
+    team_name: expectString(rec['team_name'], 'opProfile.team_name'),
+    map: expectString(rec['map'], 'opProfile.map'),
+    width_bins: expectNumber(rec['width_bins'], 'opProfile.width_bins'),
+    bounds: validateBounds(rec['bounds'], 'opProfile.bounds'),
+    raw_stretches: expectNumber(rec['raw_stretches'], 'opProfile.raw_stretches'),
+    merged_stretches: expectNumber(rec['merged_stretches'], 'opProfile.merged_stretches'),
+    buy_rates: buyRatesArr.map((item, idx) => validateWeaponBuyRate(item, `opProfile.buy_rates[${idx}]`)),
+    player_buy_rates: playerBuyArr.map((item, idx) =>
+      validatePlayerWeaponBuyRate(item, `opProfile.player_buy_rates[${idx}]`),
+    ),
+    holders: holdersArr.map((item, idx) => validateOpHolderStat(item, `opProfile.holders[${idx}]`)),
+    windows: windowsArr.map((item, idx) => validateOpWindowStat(item, `opProfile.windows[${idx}]`)),
+    handoffs: handoffsArr.map((item, idx) => validateOpHandoffStat(item, `opProfile.handoffs[${idx}]`)),
+  };
+}
+
+function validatePistolSideStat(value: unknown, path: string): PistolSideStat {
+  const rec = expectRecord(value, path);
+  return {
+    side: validateSide(rec['side'], `${path}.side`),
+    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
+    wins: expectNumber(rec['wins'], `${path}.wins`),
+    win_rate: expectNumber(rec['win_rate'], `${path}.win_rate`),
+    first_duel_wins: expectNumber(rec['first_duel_wins'], `${path}.first_duel_wins`),
+    first_duel_total: expectNumber(rec['first_duel_total'], `${path}.first_duel_total`),
+    first_duel_win_rate: expectNumber(rec['first_duel_win_rate'], `${path}.first_duel_win_rate`),
+    low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
+  };
+}
+
+function validatePistolWeaponStat(value: unknown, path: string): PistolWeaponStat {
+  const rec = expectRecord(value, path);
+  return {
+    weapon: expectString(rec['weapon'], `${path}.weapon`),
+    kills: expectNumber(rec['kills'], `${path}.kills`),
+    total_kills: expectNumber(rec['total_kills'], `${path}.total_kills`),
+    share: expectNumber(rec['share'], `${path}.share`),
+  };
+}
+
+function validatePistolMapProfile(value: unknown, path: string): PistolMapProfile {
+  const rec = expectRecord(value, path);
+  const bySideArr = expectArray(rec['by_side'], `${path}.by_side`);
+  const topWeaponsArr = expectArray(rec['top_weapons'], `${path}.top_weapons`);
+  return {
+    map_name: expectString(rec['map_name'], `${path}.map_name`),
+    total_pistol_rounds: expectNumber(rec['total_pistol_rounds'], `${path}.total_pistol_rounds`),
+    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
+    by_side: bySideArr.map((item, idx) => validatePistolSideStat(item, `${path}.by_side[${idx}]`)),
+    top_weapons: topWeaponsArr.map((item, idx) =>
+      validatePistolWeaponStat(item, `${path}.top_weapons[${idx}]`),
+    ),
+  };
+}
+
+export function validateTeamPistolProfile(raw: unknown): TeamPistolProfile {
+  const rec = expectRecord(raw, 'pistol');
+  const mapsRec = expectRecord(rec['maps'], 'pistol.maps');
+  const maps: Record<string, PistolMapProfile> = {};
+  for (const [k, v] of Object.entries(mapsRec)) {
+    maps[k] = validatePistolMapProfile(v, `pistol.maps.${k}`);
+  }
+  return {
+    team_id: expectString(rec['team_id'], 'pistol.team_id'),
+    team_name: expectString(rec['team_name'], 'pistol.team_name'),
+    maps,
+  };
+}
+
+function validateCounterCard(value: unknown, path: string): CounterCard {
+  const rec = expectRecord(value, path);
+  return {
+    id: expectString(rec['id'], `${path}.id`),
+    kind: expectString(rec['kind'], `${path}.kind`),
+    map: expectString(rec['map'], `${path}.map`),
+    side: validateSide(rec['side'], `${path}.side`),
+    title: expectString(rec['title'], `${path}.title`),
+    text: expectString(rec['text'], `${path}.text`),
+    support: expectNumber(rec['support'], `${path}.support`),
+    numerator: expectNumber(rec['numerator'], `${path}.numerator`),
+    denominator: expectNumber(rec['denominator'], `${path}.denominator`),
+    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    patches: expectStringArray(rec['patches'], `${path}.patches`),
+    callout: expectNullableString(rec['callout'], `${path}.callout`),
+    low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
+  };
+}
+
+export function validateTeamCounterPlan(raw: unknown): TeamCounterPlan {
+  const rec = expectRecord(raw, 'counter');
+  const cardsArr = expectArray(rec['cards'], 'counter.cards');
+  return {
+    team_id: expectString(rec['team_id'], 'counter.team_id'),
+    team_name: expectString(rec['team_name'], 'counter.team_name'),
+    min_support: expectNumber(rec['min_support'], 'counter.min_support'),
+    min_rounds: expectNumber(rec['min_rounds'], 'counter.min_rounds'),
+    cards: cardsArr.map((item, idx) => validateCounterCard(item, `counter.cards[${idx}]`)),
+  };
+}
+
+function validateReadableHabit(value: unknown, path: string): ReadableHabit {
+  const rec = expectRecord(value, path);
+  return {
+    player: expectString(rec['player'], `${path}.player`),
+    agent: expectString(rec['agent'], `${path}.agent`),
+    ability: expectString(rec['ability'], `${path}.ability`),
+    callout: expectString(rec['callout'], `${path}.callout`),
+    cx: expectNumber(rec['cx'], `${path}.cx`),
+    cy: expectNumber(rec['cy'], `${path}.cy`),
+    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
+    denom_rounds: expectNumber(rec['denom_rounds'], `${path}.denom_rounds`),
+    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    share: expectNumber(rec['share'], `${path}.share`),
+    low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
+  };
+}
+
+function validateSelfScoutSide(value: unknown, path: string): SelfScoutSide {
+  const rec = expectRecord(value, path);
+  const habitsArr = expectArray(rec['top_readable_habits'], `${path}.top_readable_habits`);
+  return {
+    entropy_norm: expectNullableNumber(rec['entropy_norm'], `${path}.entropy_norm`),
+    n_clusters: expectNumber(rec['n_clusters'], `${path}.n_clusters`),
+    n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
+    n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
+    low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
+    top_readable_habits: habitsArr.map((item, idx) =>
+      validateReadableHabit(item, `${path}.top_readable_habits[${idx}]`),
+    ),
+  };
+}
+
+export function validateTeamSelfScout(raw: unknown): TeamSelfScout {
+  const rec = expectRecord(raw, 'selfscout');
+  const mapsRec = expectRecord(rec['maps'], 'selfscout.maps');
+  const maps: Record<string, Record<string, SelfScoutSide>> = {};
+  for (const [mname, sidesVal] of Object.entries(mapsRec)) {
+    const sidesRec = expectRecord(sidesVal, `selfscout.maps.${mname}`);
+    const sidesOut: Record<string, SelfScoutSide> = {};
+    for (const [sname, sdata] of Object.entries(sidesRec)) {
+      sidesOut[sname] = validateSelfScoutSide(sdata, `selfscout.maps.${mname}.${sname}`);
+    }
+    maps[mname] = sidesOut;
+  }
+  return {
+    team_id: expectString(rec['team_id'], 'selfscout.team_id'),
+    team_name: expectString(rec['team_name'], 'selfscout.team_name'),
+    seasons: expectStringArray(rec['seasons'], 'selfscout.seasons'),
+    maps,
   };
 }

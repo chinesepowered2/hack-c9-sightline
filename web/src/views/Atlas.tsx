@@ -33,6 +33,7 @@ export interface AtlasProps {
   readonly filters: FilterState;
   readonly onChangeFilters: (updater: (prev: FilterState) => FilterState) => void;
   readonly onResetFilters: () => void;
+  readonly embedded?: boolean;
 }
 
 const EMPTY_FACETS: BundleFacetOptions = {
@@ -61,7 +62,13 @@ function fingerprintKey(fp: Fingerprint): string {
   return `${fp.side}|${fp.player}|${fp.ability}|${fp.cx}|${fp.cy}`;
 }
 
-export function Atlas({ manifest, filters, onChangeFilters, onResetFilters }: AtlasProps) {
+export function Atlas({
+  manifest,
+  filters,
+  onChangeFilters,
+  onResetFilters,
+  embedded = false,
+}: AtlasProps) {
   const [mapBundle, setMapBundle] = useState<MapBundle | null>(null);
   const [teamBundle, setTeamBundle] = useState<TeamMapBundle | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -279,7 +286,7 @@ export function Atlas({ manifest, filters, onChangeFilters, onResetFilters }: At
       : '';
 
   return (
-    <div className="atlas-layout">
+    <div className={embedded ? 'atlas-layout atlas-layout-embedded' : 'atlas-layout'}>
       <FilterRail
         manifest={manifest}
         filters={filters}
@@ -291,9 +298,15 @@ export function Atlas({ manifest, filters, onChangeFilters, onResetFilters }: At
       <main className="atlas-main">
         <div className="atlas-header">
           <div>
-            <h1 className="atlas-title">
-              {teamHeading}: {capitalize(filters.map)} Utility Atlas
-            </h1>
+            {embedded ? (
+              <h2 className="atlas-title">
+                {teamHeading}: {capitalize(filters.map)} Utility Atlas
+              </h2>
+            ) : (
+              <h1 className="atlas-title">
+                {teamHeading}: {capitalize(filters.map)} Utility Atlas
+              </h1>
+            )}
             <p className="atlas-subtitle">
               Layer: {filters.layer === 'landing' ? 'Estimated landing spots' : 'Exact cast positions'} (
               {weightLabel}) | Side: {capitalize(filters.side)} | Window: {filters.tMin}s to{' '}

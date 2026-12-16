@@ -1,5 +1,12 @@
 import type { AggregatedCell } from '../data/aggregate';
-import type { Bounds, Callout, Fingerprint, LayerType, MapDensity } from '../data/types';
+import type {
+  Bounds,
+  Callout,
+  Fingerprint,
+  LayerType,
+  MapDensity,
+  OpWindowCluster,
+} from '../data/types';
 import { rgbToCss, sampleColormap } from './colormaps';
 import { computeDrawRect, mapToCanvas, type DrawRect } from './coords';
 
@@ -50,10 +57,10 @@ function drawDensityBase(
     for (let ix = 0; ix < width; ix += 1) {
       const raw = values[rowOffset + ix] ?? 0;
       if (raw <= 0) continue;
-      const t = raw / 255;
-      const r = Math.round(12 + t * 34);
-      const g = Math.round(24 + t * 48);
-      const b = Math.round(44 + t * 62);
+      const t = Math.pow(raw / 255, 0.78);
+      const r = Math.round(16 + t * 52);
+      const g = Math.round(30 + t * 68);
+      const b = Math.round(54 + t * 84);
       ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
       ctx.fillRect(rect.x + ix * cellW, py, cellW + 0.45, cellH + 0.45);
     }
@@ -85,12 +92,27 @@ function drawHeatCells(
 
   for (const cell of cells) {
     const norm = Math.max(0, Math.min(1, cell.weightSum / maxWeight));
-    const color = sampleColormap(colormap, 0.12 + norm * 0.88);
-    const alpha = 0.28 + norm * 0.68;
+    const color = sampleColormap(colormap, 0.14 + norm * 0.86);
+    const alpha = 0.34 + norm * 0.62;
     const pos = mapToCanvas(cell.cx, cell.cy, bounds, rect);
+    const spotRadius = Math.max(cellSize * 0.86, 5.5);
 
-    ctx.fillStyle = rgbToCss(color, alpha);
-    ctx.fillRect(pos.px - half, pos.py - half, cellSize, cellSize);
+    const grad = ctx.createRadialGradient(
+      pos.px,
+      pos.py,
+      Math.max(1, cellSize * 0.14),
+      pos.px,
+      pos.py,
+      spotRadius,
+    );
+    grad.addColorStop(0, rgbToCss(color, alpha));
+    grad.addColorStop(0.58, rgbToCss(color, alpha * 0.68));
+    grad.addColorStop(1, rgbToCss(color, 0));
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(pos.px, pos.py, spotRadius, 0, Math.PI * 2);
+    ctx.fill();
 
     if (layer === 'landing' && cell.meanConfidence < 0.5) {
       ctx.save();
@@ -245,6 +267,101 @@ export function renderHeatmapCanvas(opts: RenderHeatmapOptions): DrawRect {
   if (opts.selectedFingerprint !== null) {
     drawFingerprintMarker(ctx, opts.selectedFingerprint, opts.bounds, rect);
   }
+
+  ctx.restore();
+  return rect;
+}
+
+export interface RenderOpSetupOptions {
+  readonly canvas: HTMLCanvasElement;
+  readonly width: number;
+  readonly height: number;
+  readonly dpr: number;
+  readonly density: MapDensity;
+  readonly callouts: readonly Callout[];
+  readonly bounds: Bounds;
+  readonly clusters: readonly OpWindowCluster[];
+  readonly selectedIndex: number | null;
+}
+
+export function renderOpSetupCanvas(opts: RenderOpSetupOptions): DrawRect {
+  const { canvas, width, height, dpr } = opts;
+  const targetW = Math.max(1, Math.round(width * dpr));
+  const targetH = Math.max(1, Math.round(height * dpr));
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+
+  const ctx = canvas.getContext('2d');
+  const rect = computeDrawRect(width, height, 20);
+  if (ctx === null) {
+    return rect;
+  }
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#070d19';
+  ctx.fillRect(0, 0, width, height);
+
+  drawDensityBase(ctx, opts.density, rect);
+  drawGridFrame(ctx, rect);
+  drawCallouts(ctx, opts.callouts, opts.bounds, rect);
+
+  const maxStretches = opts.clusters.reduce((acc, c) => Math.max(acc, c.n_stretches), 1);
+
+  opts.clusters.forEach((cluster, idx) => {
+    const pos = mapToCanvas(cluster.cx, cluster.cy, opts.bounds, rect);
+    const ratio = Math.max(0.25, Math.min(1, cluster.n_stretches / maxStretches));
+    const radius = 10 + ratio * 16;
+    const isAgg = cluster.aggression === 'aggressive_forward';
+    const baseColor = sampleColormap('cividis', isAgg ? 0.92 : 0.34);
+    const isSelected = opts.selectedIndex === idx;
+
+    const halo = ctx.createRadialGradient(pos.px, pos.py, 2, pos.px, pos.py, radius * 1.6);
+    halo.addColorStop(0, rgbToCss(baseColor, 0.45));
+    halo.addColorStop(1, rgbToCss(baseColor, 0));
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(pos.px, pos.py, radius * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.fillStyle = rgbToCss(baseColor, 0.88);
+    ctx.strokeStyle = isSelected ? '#f8fafc' : isAgg ? '#fde68a' : '#93c5fd';
+    ctx.lineWidth = isSelected ? 3 : 1.75;
+
+    if (isAgg) {
+      ctx.beginPath();
+      ctx.moveTo(pos.px, pos.py - radius);
+      ctx.lineTo(pos.px + radius, pos.py);
+      ctx.lineTo(pos.px, pos.py + radius);
+      ctx.lineTo(pos.px - radius, pos.py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(pos.px, pos.py, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    const label = `${Math.round(cluster.share * 100)}% (n=${cluster.n_stretches})`;
+    ctx.font = '600 11px "IBM Plex Mono", monospace';
+    const tw = ctx.measureText(label).width;
+    const bx = Math.min(rect.x + rect.size - tw - 10, Math.max(rect.x + 6, pos.px + radius + 6));
+    const by = Math.max(rect.y + 18, Math.min(rect.y + rect.size - 8, pos.py + 4));
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.fillRect(bx - 4, by - 12, tw + 8, 17);
+    ctx.strokeStyle = isSelected ? '#f8fafc' : rgbToCss(baseColor, 0.8);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx - 4, by - 12, tw + 8, 17);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(label, bx, by);
+    ctx.restore();
+  });
 
   ctx.restore();
   return rect;

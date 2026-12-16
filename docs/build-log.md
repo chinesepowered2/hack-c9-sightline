@@ -62,8 +62,8 @@ Decisions, problems, what was verified. Newest first.
 - Fit v0 hits the grid ceiling (2600) for most arc abilities: extend the search grid to 4000 in task 3.
 - Sampled reversal audit: zero "!" events in the two sampled series (2972883, 2855006); game rollback still
   drops pending casts and damage rows (tested).
-- Qodana CI green on the pipeline code (run 49691329083), on milestone 2 (run 49693961954) and on
-  milestone 3 (run 49704268603).
+- Qodana CI green on the pipeline code (run 49691329083), on milestone 2 (run 49693961954), milestone 3
+  (run 49704268603), milestone 4 (run 49706881502) and milestone 5 (run 49708510134).
 
 ## 2026-12-16 Milestone 1: pipeline foundation (Junie task 1, gemini-4-neon)
 

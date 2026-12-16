@@ -4,6 +4,45 @@ Every Junie run: date, task, model, session id, files changed, tests, outcome, t
 Model rule: gemini-4-neon via JetBrains AI (owner's choice), custom:nexus only on owner instruction or quota
 exhaustion. Never an Anthropic model, never a mix.* preset.
 
+## 2026-12-16 03:16 UTC: Task 6, Op Profiler + Report + Counter + Self-scout + E2E (gemini-4-neon)
+
+- Session: session-261216-031606-c920. Duration 782 s. Same pinned flags.
+- Task: four new views (buy/possession rate tables with real inventory denominators, hand-off SVG flows,
+  0-20/20-40/40+ setup windows with outcomes and posture badges; printable one-page-per-map dossier with
+  A4/Letter toggle and print patterns; deterministic counter cards with expandable evidence; self-scout
+  entropy gauge + readable habits + embedded own-team Atlas), About & method modal, deep-link URL state for
+  all five views, Atlas polish (viewport fit, radial-falloff heat, contrast), 8 new unit tests, Playwright
+  demo story with video + 6 screenshots.
+- Models used (llmUsage): gemini-4-neon (41 calls, $2.8618), gpt-6-luna (119 calls, $0.0258),
+  gemini-3.5-flash-lite (1 call, $0.0016). No Anthropic. Task $2.89, cumulative about $13.12. Still zero
+  quota errors; the standing Nexus switch stays armed on hard errors only. All six feature tasks are done,
+  so no further large Junie runs are planned; remaining docs/video work is conductor-local.
+- Tests: Junie tsc clean, vitest 24/24 (16 old unmodified), build 98 KB gzip JS, Playwright 1 passed with
+  video; conductor re-ran every one of those (all green) and visually inspected all five views in the VM
+  browser with zero console errors: honest low-sample states everywhere on the 2-series dev data.
+- IDE MCP: get_file_problems on OpProfiler.tsx and Report.tsx, 0 problems (real MCP usage).
+- Outcome: accepted, pushed as milestone 6. Full-data export lands after the 0.4.0 re-ingest finishes.
+
+## 2026-12-16 03:04 UTC: Task 5, web shell + Utility Atlas (gemini-4-neon)
+
+- Session: session-261216-030436-nr1a. Duration 588 s. Same pinned flags.
+- Task: Vite 6 + React 19 + TS strict SPA, URL filter codec, runtime data validators (no casts), canvas
+  heatmap (viridis cast / cividis landing, confidence rings, DPR aware, keyboard cursor + aria-live),
+  filter rail with all brief filters, fingerprints sidebar with shares and badges, time slider, low-sample
+  gating with explicit toggle, bundled IBM Plex fonts, deterministic default view (FlyQuest Red).
+- Models used (llmUsage): gemini-4-neon (28 calls, $2.1060), gpt-6-luna (100 calls, $0.0151),
+  gemini-3.5-flash-lite (1 call, $0.0017). No Anthropic. Task $2.12, cumulative about $10.23: the nominal
+  10-credit figure is passed but NO quota errors have occurred (Air counter still 0/10; JetBrains key usage
+  apparently bills elsewhere). Standing rule unchanged: switch to custom:nexus only on owner instruction or
+  an actual quota error; watching every run.
+- Tests: Junie tsc strict clean, vitest 16/16, vite build 273 KB JS (85 KB gzip); conductor re-ran all three
+  clean, opened the app in the VM browser: Atlas renders with 0 console errors on smoke data (2 series,
+  low-sample badges correct everywhere). Screenshot attached to the user report; preview published.
+- IDE MCP: get_file_problems on FilterRail.tsx and Atlas.tsx; Junie fixed the two UMD-global weak warnings
+  via explicit react type imports, re-verified 0 problems (real MCP usage).
+- Outcome: accepted, pushed as milestone 5 (4f86968). Junie hit the DuckDB writer lock from the conductor's
+  running re-ingest and correctly fell back to the existing exports instead of waiting or killing it.
+
 ## 2026-12-16 02:46 UTC: Task 4, aggregate build + static export + policy test (gemini-4-neon)
 
 - Session: session-261216-024630-pfbr. Duration 873 s. Same pinned flags.

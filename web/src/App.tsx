@@ -1,45 +1,115 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AttributionFooter, Topbar, type ViewId } from './components/Topbar';
+import { AboutModal } from './components/AboutModal';
+import { AttributionFooter, Topbar } from './components/Topbar';
 import { loadManifest } from './data/loaders';
 import type { Manifest } from './data/types';
-import { getDefaultFilters } from './state/filters';
-import { useFilters } from './state/useFilters';
+import { getDefaultAppUrlState } from './state/urlState';
+import { useAppUrlState } from './state/useAppUrlState';
 import { Atlas } from './views/Atlas';
+import { Counter } from './views/Counter';
+import { OpProfiler } from './views/OpProfiler';
+import { Report } from './views/Report';
+import { SelfScout } from './views/SelfScout';
 
 interface ShellProps {
   readonly manifest: Manifest;
 }
 
 function SightlineShell({ manifest }: ShellProps) {
-  const defaults = useMemo(() => getDefaultFilters(manifest), [manifest]);
-  const [filters, setFilters, resetFilters] = useFilters(defaults);
-  const [activeView, setActiveView] = useState<ViewId>('atlas');
+  const defaults = useMemo(() => getDefaultAppUrlState(manifest), [manifest]);
+  const [urlState, setUrlState, resetFilters] = useAppUrlState(defaults);
+  const [aboutOpen, setAboutOpen] = useState<boolean>(false);
 
   const summary = `${manifest.counts.teams} teams | ${manifest.counts.maps} maps | v${manifest.code_version}`;
+
+  const handleChangeFilters = (
+    updater: (prev: typeof urlState.filters) => typeof urlState.filters,
+  ): void => {
+    setUrlState((prev) => ({
+      ...prev,
+      filters: updater(prev.filters),
+    }));
+  };
 
   return (
     <div className="app-shell">
       <Topbar
-        activeView={activeView}
-        onSelectView={setActiveView}
+        activeView={urlState.view}
+        onSelectView={(view) => setUrlState((prev) => ({ ...prev, view }))}
         datasetSummary={summary}
+        onOpenAbout={() => setAboutOpen(true)}
       />
 
-      {activeView === 'atlas' ? (
+      {urlState.view === 'atlas' ? (
         <Atlas
           manifest={manifest}
-          filters={filters}
-          onChangeFilters={setFilters}
+          filters={urlState.filters}
+          onChangeFilters={handleChangeFilters}
           onResetFilters={resetFilters}
         />
-      ) : (
-        <main className="placeholder-view">
-          <h1>Coming in this build</h1>
-          <p>Switch back to Atlas to inspect utility heatmaps and setup fingerprints.</p>
-        </main>
-      )}
+      ) : null}
+
+      {urlState.view === 'op' ? (
+        <OpProfiler
+          manifest={manifest}
+          filters={urlState.filters}
+          activeWindow={urlState.opWindow}
+          onChangeWindow={(opWindow) => setUrlState((prev) => ({ ...prev, opWindow }))}
+          onChangeFilters={handleChangeFilters}
+        />
+      ) : null}
+
+      {urlState.view === 'report' ? (
+        <Report
+          manifest={manifest}
+          filters={urlState.filters}
+          selectedMaps={urlState.reportMaps}
+          pageSize={urlState.reportPageSize}
+          onChangeMaps={(reportMaps) => setUrlState((prev) => ({ ...prev, reportMaps }))}
+          onChangePageSize={(reportPageSize) => setUrlState((prev) => ({ ...prev, reportPageSize }))}
+          onChangeFilters={handleChangeFilters}
+        />
+      ) : null}
+
+      {urlState.view === 'counter' ? (
+        <Counter
+          manifest={manifest}
+          filters={urlState.filters}
+          selectedMap={urlState.counterMap}
+          minSupport={urlState.counterMinSupport}
+          onChangeMap={(counterMap) => setUrlState((prev) => ({ ...prev, counterMap }))}
+          onChangeMinSupport={(counterMinSupport) =>
+            setUrlState((prev) => ({ ...prev, counterMinSupport }))
+          }
+          onChangeFilters={handleChangeFilters}
+        />
+      ) : null}
+
+      {urlState.view === 'selfscout' ? (
+        <SelfScout
+          manifest={manifest}
+          filters={urlState.filters}
+          selfScoutTeamId={urlState.selfScoutTeamId}
+          selfScoutSide={urlState.selfScoutSide}
+          onChangeSelfScoutTeam={(selfScoutTeamId) =>
+            setUrlState((prev) => ({ ...prev, selfScoutTeamId }))
+          }
+          onChangeSelfScoutSide={(selfScoutSide) =>
+            setUrlState((prev) => ({ ...prev, selfScoutSide }))
+          }
+          onChangeFilters={handleChangeFilters}
+          onResetFilters={resetFilters}
+        />
+      ) : null}
 
       <AttributionFooter />
+
+      <AboutModal
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+        codeVersion={manifest.code_version}
+        generatedAt={manifest.generated_at}
+      />
     </div>
   );
 }

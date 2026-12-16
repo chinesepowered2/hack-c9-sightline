@@ -9,19 +9,20 @@ export interface ViewTabConfig {
 
 export const VIEW_TABS: readonly ViewTabConfig[] = [
   { id: 'atlas', label: 'Atlas', enabled: true, placeholderNote: '' },
-  { id: 'op', label: 'Op Profiler', enabled: false, placeholderNote: 'coming in this build' },
-  { id: 'report', label: 'Report', enabled: false, placeholderNote: 'coming in this build' },
-  { id: 'counter', label: 'Counter', enabled: false, placeholderNote: 'coming in this build' },
-  { id: 'selfscout', label: 'Self-scout', enabled: false, placeholderNote: 'coming in this build' },
+  { id: 'op', label: 'Op Profiler', enabled: true, placeholderNote: '' },
+  { id: 'report', label: 'Report', enabled: true, placeholderNote: '' },
+  { id: 'counter', label: 'Counter', enabled: true, placeholderNote: '' },
+  { id: 'selfscout', label: 'Self-scout', enabled: true, placeholderNote: '' },
 ];
 
 export interface TopbarProps {
   readonly activeView: ViewId;
   readonly onSelectView: (view: ViewId) => void;
   readonly datasetSummary: string;
+  readonly onOpenAbout?: () => void;
 }
 
-export function Topbar({ activeView, onSelectView, datasetSummary }: TopbarProps) {
+export function Topbar({ activeView, onSelectView, datasetSummary, onOpenAbout }: TopbarProps) {
   const visibleTabs = VIEW_TABS.filter((tab) => tab.enabled);
 
   return (
@@ -52,6 +53,11 @@ export function Topbar({ activeView, onSelectView, datasetSummary }: TopbarProps
       </nav>
 
       <div className="topbar-meta">
+        {onOpenAbout !== undefined ? (
+          <button type="button" className="btn-small" onClick={onOpenAbout}>
+            About &amp; method
+          </button>
+        ) : null}
         <span className="meta-pill">{datasetSummary}</span>
       </div>
     </header>
@@ -61,13 +67,7 @@ export function Topbar({ activeView, onSelectView, datasetSummary }: TopbarProps
 export function AttributionFooter() {
   return (
     <footer className="app-footer">
-      <span>
-        Match data is provided by{' '}
-        <a href="#grid-attribution" className="footer-link" title="Official GRID VALORANT esports match data">
-          GRID data
-        </a>
-        . This project is not endorsed by Riot Games.
-      </span>
+      <span>Match data is provided by GRID. This project is not endorsed by Riot Games.</span>
       <span className="footer-sep">|</span>
       <span>Offline static aggregates only, zero external requests.</span>
     </footer>
