@@ -1,0 +1,251 @@
+import type { AggregatedCell } from '../data/aggregate';
+import type { Bounds, Callout, Fingerprint, LayerType, MapDensity } from '../data/types';
+import { rgbToCss, sampleColormap } from './colormaps';
+import { computeDrawRect, mapToCanvas, type DrawRect } from './coords';
+
+export interface RenderHeatmapOptions {
+  readonly canvas: HTMLCanvasElement;
+  readonly width: number;
+  readonly height: number;
+  readonly dpr: number;
+  readonly density: MapDensity;
+  readonly callouts: readonly Callout[];
+  readonly bounds: Bounds;
+  readonly widthBins: number;
+  readonly layer: LayerType;
+  readonly cells: readonly AggregatedCell[];
+  readonly maxWeight: number;
+  readonly selectedFingerprint: Fingerprint | null;
+  readonly focusedCellKey: string | null;
+  readonly hoveredCellKey: string | null;
+}
+
+interface PlacedLabel {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+function overlaps(a: PlacedLabel, b: PlacedLabel): boolean {
+  return !(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y);
+}
+
+function drawDensityBase(
+  ctx: CanvasRenderingContext2D,
+  density: MapDensity,
+  rect: DrawRect,
+): void {
+  const { width, height, values } = density;
+  if (width <= 0 || height <= 0) return;
+
+  const cellW = rect.size / width;
+  const cellH = rect.size / height;
+
+  for (let iy = 0; iy < height; iy += 1) {
+    const drawRow = height - 1 - iy;
+    const py = rect.y + drawRow * cellH;
+    const rowOffset = iy * width;
+
+    for (let ix = 0; ix < width; ix += 1) {
+      const raw = values[rowOffset + ix] ?? 0;
+      if (raw <= 0) continue;
+      const t = raw / 255;
+      const r = Math.round(12 + t * 34);
+      const g = Math.round(24 + t * 48);
+      const b = Math.round(44 + t * 62);
+      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+      ctx.fillRect(rect.x + ix * cellW, py, cellW + 0.45, cellH + 0.45);
+    }
+  }
+}
+
+function drawGridFrame(ctx: CanvasRenderingContext2D, rect: DrawRect): void {
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(rect.x, rect.y, rect.size, rect.size);
+}
+
+function drawHeatCells(
+  ctx: CanvasRenderingContext2D,
+  cells: readonly AggregatedCell[],
+  maxWeight: number,
+  bounds: Bounds,
+  widthBins: number,
+  layer: LayerType,
+  rect: DrawRect,
+  focusedCellKey: string | null,
+  hoveredCellKey: string | null,
+): void {
+  if (cells.length === 0 || maxWeight <= 0 || widthBins <= 0) return;
+
+  const colormap = layer === 'cast' ? 'viridis' : 'cividis';
+  const cellSize = rect.size / widthBins;
+  const half = cellSize / 2;
+
+  for (const cell of cells) {
+    const norm = Math.max(0, Math.min(1, cell.weightSum / maxWeight));
+    const color = sampleColormap(colormap, 0.12 + norm * 0.88);
+    const alpha = 0.28 + norm * 0.68;
+    const pos = mapToCanvas(cell.cx, cell.cy, bounds, rect);
+
+    ctx.fillStyle = rgbToCss(color, alpha);
+    ctx.fillRect(pos.px - half, pos.py - half, cellSize, cellSize);
+
+    if (layer === 'landing' && cell.meanConfidence < 0.5) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([3, 2]);
+      ctx.beginPath();
+      ctx.arc(pos.px, pos.py, Math.max(cellSize * 0.62, 5.5), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (cell.key === hoveredCellKey || cell.key === focusedCellKey) {
+      ctx.save();
+      ctx.strokeStyle = cell.key === focusedCellKey ? '#f8fafc' : '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pos.px - half - 1, pos.py - half - 1, cellSize + 2, cellSize + 2);
+      ctx.restore();
+    }
+  }
+}
+
+function drawFingerprintMarker(
+  ctx: CanvasRenderingContext2D,
+  fp: Fingerprint,
+  bounds: Bounds,
+  rect: DrawRect,
+): void {
+  const pos = mapToCanvas(fp.cx, fp.cy, bounds, rect);
+  const spanX = Math.max(1, bounds.max_x - bounds.min_x);
+  const spreadPx = (fp.spread_cm / spanX) * rect.size;
+  const radius = Math.max(14, Math.min(48, spreadPx));
+
+  ctx.save();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(pos.px, pos.py, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+  ctx.fill();
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(pos.px, pos.py, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  const badge = `n=${fp.n_rounds}/${fp.denom_rounds}`;
+  ctx.font = '600 11px "IBM Plex Mono", monospace';
+  const tw = ctx.measureText(badge).width;
+  const bx = Math.min(rect.x + rect.size - tw - 12, Math.max(rect.x + 4, pos.px + radius + 6));
+  const by = Math.max(rect.y + 18, pos.py - 6);
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+  ctx.fillRect(bx - 4, by - 12, tw + 8, 17);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx - 4, by - 12, tw + 8, 17);
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillText(badge, bx, by);
+  ctx.restore();
+}
+
+function drawCallouts(
+  ctx: CanvasRenderingContext2D,
+  callouts: readonly Callout[],
+  bounds: Bounds,
+  rect: DrawRect,
+): void {
+  if (callouts.length === 0) return;
+
+  ctx.save();
+  ctx.font = '500 11px "IBM Plex Sans", sans-serif';
+  ctx.textBaseline = 'middle';
+
+  const placed: PlacedLabel[] = [];
+  const offsets: readonly (readonly [number, number])[] = [
+    [0, -10],
+    [0, 14],
+    [14, 0],
+    [-14, 0],
+    [14, -14],
+    [-14, 14],
+  ];
+
+  for (const callout of callouts) {
+    const pos = mapToCanvas(callout.cx, callout.cy, bounds, rect);
+    const label = callout.label;
+    const tw = ctx.measureText(label).width;
+    const th = 14;
+
+    let chosenX = pos.px - tw / 2;
+    let chosenY = pos.py - 10;
+
+    for (const [ox, oy] of offsets) {
+      const candX = Math.max(rect.x + 4, Math.min(rect.x + rect.size - tw - 4, pos.px + ox - tw / 2));
+      const candY = Math.max(rect.y + 10, Math.min(rect.y + rect.size - 10, pos.py + oy));
+      const box: PlacedLabel = { x: candX - 3, y: candY - th / 2, w: tw + 6, h: th };
+      if (!placed.some((p) => overlaps(p, box))) {
+        chosenX = candX;
+        chosenY = candY;
+        placed.push(box);
+        break;
+      }
+    }
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fillRect(chosenX - 3, chosenY - 7, tw + 6, 14);
+    ctx.fillStyle = callout.kind === 'site' ? 'rgba(226, 232, 240, 0.9)' : 'rgba(148, 163, 184, 0.85)';
+    ctx.fillText(label, chosenX, chosenY);
+  }
+  ctx.restore();
+}
+
+export function renderHeatmapCanvas(opts: RenderHeatmapOptions): DrawRect {
+  const { canvas, width, height, dpr } = opts;
+  const targetW = Math.max(1, Math.round(width * dpr));
+  const targetH = Math.max(1, Math.round(height * dpr));
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+
+  const ctx = canvas.getContext('2d');
+  const rect = computeDrawRect(width, height, 20);
+  if (ctx === null) {
+    return rect;
+  }
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+
+  ctx.fillStyle = '#070d19';
+  ctx.fillRect(0, 0, width, height);
+
+  drawDensityBase(ctx, opts.density, rect);
+  drawGridFrame(ctx, rect);
+  drawHeatCells(
+    ctx,
+    opts.cells,
+    opts.maxWeight,
+    opts.bounds,
+    opts.widthBins,
+    opts.layer,
+    rect,
+    opts.focusedCellKey,
+    opts.hoveredCellKey,
+  );
+  drawCallouts(ctx, opts.callouts, opts.bounds, rect);
+
+  if (opts.selectedFingerprint !== null) {
+    drawFingerprintMarker(ctx, opts.selectedFingerprint, opts.bounds, rect);
+  }
+
+  ctx.restore();
+  return rect;
+}
