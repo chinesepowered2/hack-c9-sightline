@@ -7,6 +7,7 @@ demo/audio/scene-N.mp3 plus demo/audio/durations.json. Never prints the key.
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -33,14 +34,14 @@ def load_key() -> str:
     return key
 
 
-def scene_lines() -> list[tuple[int, str]]:
-    scenes: list[tuple[int, str]] = []
-    for line in (ROOT / "demo" / "script.md").read_text().splitlines():
+def scene_lines(script: Path) -> list[tuple[str, str]]:
+    scenes: list[tuple[str, str]] = []
+    for line in script.read_text().splitlines():
         if not line.startswith("|"):
             continue
         cells = [c.strip() for c in line.split("|")]
         if len(cells) >= 6 and cells[1].isdigit():
-            scenes.append((int(cells[1]), cells[4]))
+            scenes.append((cells[1], cells[4]))
     return scenes
 
 
@@ -81,15 +82,20 @@ def duration_s(path: Path) -> float:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--script", type=Path, default=ROOT / "demo" / "script.md")
+    parser.add_argument("--out-dir", type=Path, default=ROOT / "demo" / "audio")
+    parser.add_argument("--prefix", default="scene")
+    args = parser.parse_args()
     key = load_key()
-    audio_dir = ROOT / "demo" / "audio"
+    audio_dir: Path = args.out_dir
     audio_dir.mkdir(parents=True, exist_ok=True)
     durations: dict[str, float] = {}
-    for num, text in scene_lines():
-        out = audio_dir / f"scene-{num}.mp3"
+    for num, text in scene_lines(args.script):
+        out = audio_dir / f"{args.prefix}-{num}.mp3"
         synth(key, text, out)
         durations[str(num)] = duration_s(out)
-        print(f"scene {num}: {durations[str(num)]:.1f}s, {len(text.split())} words")
+        print(f"{args.prefix} {num}: {durations[str(num)]:.1f}s, {len(text.split())} words")
     (audio_dir / "durations.json").write_text(json.dumps(durations, indent=2) + "\n")
     print(f"total narration: {sum(durations.values()):.1f}s")
 

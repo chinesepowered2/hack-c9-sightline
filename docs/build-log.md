@@ -2,6 +2,48 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 13: videos, self-review, final docs (conductor)
+
+- Main demo `demo/video.mp4` rendered at exactly 2:45: six page-only Playwright scene captures
+  (`web/tests/demo/capture.spec.ts`, all 6 passed first run) retimed to the narration slots, a 6 s
+  PyCharm insert at 2:32-2:38 (29.5-34.9 s of the desk clip, toolbar cropped so no trial CTA is in
+  frame), an ffmpeg end card, H.264+AAC faststart, measured -16.0 LUFS integrated after two-pass
+  loudnorm. The toolchain is committed: `scripts/assemble-demo.py`, `scripts/transcribe.py`
+  (ElevenLabs Scribe word timings), `scripts/generate-narration.py` extended with
+  script/out-dir/prefix flags for reuse.
+- Caption verification is mechanical, not vibes: script wording is aligned to scribe word timings
+  (number-word normalization, alignment ratios 0.968-1.000, enforced >= 0.8), burned via ASS, then the
+  FINAL render's audio was re-transcribed window by window: 7/7 windows match the script (0.968-1.000;
+  the deltas are proper-noun spellings like Jazzyk1ns). Every narrated number was re-checked against
+  the exported JSON before rendering (65/88 alarmbot, 21/44 Op window rounds, 15/6, 21/21, 0.914).
+- Vertical bonus video `demo/ai-workflow.mp4`: 48 s, 1080x1920, same Jessica voice (5 new lines, 25.7 s
+  of speech), real receipts on camera: `junie --version`, the six Junie commits from git log, a Junie
+  diffstat, a live `uv run pytest -q` run to "54 passed in 75.37s", the logged quota error and pinned
+  Nexus fallback, the MCP and Qodana log receipts, then the PyCharm clip and app cuts.
+  `scripts/assemble-vertical.py`; captions verified the same way (5/5 windows, 0.917-1.000).
+- Two vertical-render bugs found and fixed by inspection of the output, not assumed: terminal takes
+  shorter than their slots left the video stream 2.2 s under the audio (fixed by retiming short takes),
+  and WrapStyle 2 overflowed captions on the 1080-wide canvas (fixed with smart wrapping).
+- Qodana's green-run page cannot be screenshotted anonymously (the GitHub mirror is private) and the VM
+  has no github.com login, so the vertical's Qodana evidence is the committed green-run log lines plus
+  the PyCharm clip. Same constraint moves video hosting to the owner: git.capy.ai answers
+  "unroutable path" for the release API, so mp4s are attached in-thread and `docs/needs-user.md` lists
+  the YouTube + GitHub-release upload steps and the URL placeholders to fill.
+- Footage was captured against the local production preview because the owner has not deployed yet;
+  it is byte-identical to the dist `docs/deploy.md` deploys, so no re-recording is needed after deploy.
+  Disclosed here per the no-caveats-in-README rule; `demo/script.md` says "production build", not
+  "deployed site".
+- `docs/self-review.md` written against the five criteria (9/8/9/8/8, mean 8.4), weakest fixed first:
+  Presentation got the video package plus a Screens gallery in the README (three committed
+  screenshots) and the 1280x720 thumbnail. Remaining Presentation points are the owner's public links.
+- ElevenLabs usage this milestone: 12 TTS calls (7 main + 5 vertical) and 24 Scribe calls (12 source +
+  12 render-verification windows), owner's key from .env, never printed. Zero JetBrains credit spend;
+  the Junie ledger stands at $13.12.
+- Verified: both renders ffprobe-checked (2:45.00 with 4950 frames, 48.00 with 1440 frames, streams
+  end together), frames inspected per scene (captions legible, denominators visible, GRID attribution
+  in the footer, no keys/tokens/license dialogs in any frame), pytest 54/54 re-run on camera,
+  `scripts/prepush-check.sh` green before the push.
+
 ## 2026-12-16 Milestone 12: IDE inspections, formatter, judge docs (conductor)
 
 - Headless inspection harness `scripts/inspect.sh`: five scoped passes (PyCharm on `pipeline/src`,

@@ -4,6 +4,14 @@ Every Junie run: date, task, model, session id, files changed, tests, outcome, t
 Model rule: gemini-4-neon via JetBrains AI (owner's choice), custom:nexus only on owner instruction or quota
 exhaustion. Never an Anthropic model, never a mix.* preset.
 
+## 2026-12-16 07:15-07:45 UTC: Milestone 13, videos + self-review + final docs (conductor only)
+
+- No Junie or Nexus sessions: quota still exhausted, zero further credits; the ledger stands at
+  $13.12. Junie appears on camera instead: the vertical video shows `junie --version`, its six
+  commits, a diffstat and this log's quota/fallback lines as the receipts.
+- ElevenLabs (owner's key, not JetBrains credits): 12 TTS calls, 24 Scribe transcription calls for
+  caption timing and final-render verification.
+
 ## 2026-12-16 05:40-07:15 UTC: Milestone 12, IDE inspections + docs + media prep (conductor only)
 
 - No Junie or Nexus sessions in this milestone: the JetBrains AI quota remains exhausted and the

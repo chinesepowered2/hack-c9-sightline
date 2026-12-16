@@ -1,0 +1,51 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,52,&H00FFFFFF,&H00FFFFFF,&H00101010,&H90000000,-1,0,0,0,100,100,0,0,1,3,0,2,60,60,46,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.66,0:00:03.06,Cap,,0,0,0,,Scouting a VALORANT opponent still means
+Dialogue: 0,0:00:03.08,0:00:06.40,Cap,,0,0,0,,hours of VOD review. Sightline turns official
+Dialogue: 0,0:00:06.42,0:00:08.66,Cap,,0,0,0,,GRID match data into a tactical board your
+Dialogue: 0,0:00:08.68,0:00:12.26,Cap,,0,0,0,,coach can read in seconds. This is Cloud9 Game
+Dialogue: 0,0:00:12.28,0:00:13.84,Cap,,0,0,0,,Changers preparing for FlyQuest Red.
+Dialogue: 0,0:00:17.64,0:00:20.18,Cap,,0,0,0,,Every utility landing spot is estimated from
+Dialogue: 0,0:00:20.20,0:00:23.16,Cap,,0,0,0,,the thrower's position, aim and velocity, and validated
+Dialogue: 0,0:00:23.18,0:00:25.92,Cap,,0,0,0,,against real damage events. This Killjoy
+Dialogue: 0,0:00:25.94,0:00:28.98,Cap,,0,0,0,,alarmbot setup from Jazzyk1ns shows up
+Dialogue: 0,0:00:29.00,0:00:32.68,Cap,,0,0,0,,in 65 of 88 defense rounds, 74 percent, across
+Dialogue: 0,0:00:32.82,0:00:36.36,Cap,,0,0,0,,6 matches. The heatmap answers where, the
+Dialogue: 0,0:00:36.52,0:00:38.04,Cap,,0,0,0,,slider answers when.
+Dialogue: 0,0:00:49.66,0:00:52.10,Cap,,0,0,0,,The Operator profiler tracks who actually
+Dialogue: 0,0:00:52.12,0:00:55.76,Cap,,0,0,0,,holds the Op, from inventory data, not guesses.
+Dialogue: 0,0:00:56.60,0:00:59.98,Cap,,0,0,0,,On Haven the Op shows up at A site in 21 of
+Dialogue: 0,0:01:00.00,0:01:04.00,Cap,,0,0,0,,44 early rounds, 48 percent, mostly in edith's hands.
+Dialogue: 0,0:01:04.02,0:01:08.24,Cap,,0,0,0,,Across that window: fifteen Op kills against
+Dialogue: 0,0:01:08.26,0:01:10.80,Cap,,0,0,0,,six deaths holding. That is the kind of
+Dialogue: 0,0:01:10.82,0:01:12.34,Cap,,0,0,0,,timing you can plan around.
+Dialogue: 0,0:01:20.68,0:01:22.98,Cap,,0,0,0,,Strong tendencies become counter cards,
+Dialogue: 0,0:01:23.10,0:01:25.14,Cap,,0,0,0,,deterministic rules with the evidence
+Dialogue: 0,0:01:25.16,0:01:29.42,Cap,,0,0,0,,attached: FlyQuest Red wall A site with Viper
+Dialogue: 0,0:01:29.44,0:01:32.16,Cap,,0,0,0,,every single defense round on Split, twenty
+Dialogue: 0,0:01:32.18,0:01:34.98,Cap,,0,0,0,,one of twenty one. Clear it before you execute.
+Dialogue: 0,0:01:35.56,0:01:39.04,Cap,,0,0,0,,No chatbot, no vibes, every card carries its
+Dialogue: 0,0:01:39.06,0:01:40.10,Cap,,0,0,0,,rounds and matches.
+Dialogue: 0,0:01:45.62,0:01:48.56,Cap,,0,0,0,,One click builds the printable dossier, one
+Dialogue: 0,0:01:48.58,0:01:52.74,Cap,,0,0,0,,page per map: default setups, Op habits, pistol
+Dialogue: 0,0:01:52.76,0:01:55.40,Cap,,0,0,0,,tendencies, and the top three exploitable
+Dialogue: 0,0:01:55.42,0:01:58.94,Cap,,0,0,0,,patterns. Print it, mark it up, bring it to the
+Dialogue: 0,0:01:58.96,0:01:59.46,Cap,,0,0,0,,server.
+Dialogue: 0,0:02:08.64,0:02:12.02,Cap,,0,0,0,,And it scouts you, too. Cloud9 Game Changers
+Dialogue: 0,0:02:12.04,0:02:14.88,Cap,,0,0,0,,score zero point nine one on Haven: varied,
+Dialogue: 0,0:02:14.90,0:02:16.92,Cap,,0,0,0,,hard to prep against, and the habits list
+Dialogue: 0,0:02:16.94,0:02:19.06,Cap,,0,0,0,,still flags the few repeats worth fixing.
+Dialogue: 0,0:02:21.88,0:02:23.32,Cap,,0,0,0,,Cloud9's main roster, twenty twenty five season,
+Dialogue: 0,0:02:23.34,0:02:24.50,Cap,,0,0,0,,same board.
+Dialogue: 0,0:02:39.64,0:02:42.76,Cap,,0,0,0,,Sightline. Built with JetBrains, powered by
+Dialogue: 0,0:02:42.78,0:02:43.28,Cap,,0,0,0,,GRID.

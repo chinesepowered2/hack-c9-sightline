@@ -85,15 +85,18 @@ unset, spending zero further JetBrains credits.
 - Honest failures kept in the log: the quota wall, the two zero-edit Nexus runs, the step-capped review,
   the initial rounds-based gate that produced zero cards until callout rollups fixed the granularity.
 
-## Vertical video script (demo/ai-workflow.mp4, 9:16, 45-60 s, Jessica narration)
+## Vertical video (demo/ai-workflow.mp4, 9:16, 48 s, Jessica narration)
 
-1. (0-8 s) Terminal: a Junie session banner and task prompt, sanitized. "One AI agent conducted, another
+Rendered; shot list with final timings in demo/ai-workflow-script.md, assembled by
+scripts/assemble-vertical.py from recorded terminal receipts and app footage.
+
+1. Terminal: Junie banner, then the six Junie commits from git log. "One AI agent conducted, another
    built: six Junie tasks became the whole app."
-2. (8-18 s) Diff footage of a Junie commit landing; test suite ticking green. "Thirteen dollars of
+2. A Junie commit's diffstat, then pytest ticking to 54 passed, live. "Thirteen dollars of
    JetBrains AI credits, one commit per task."
-3. (18-28 s) Quota error card, then the pinned fallback command. "When the quota died, the fallback
+3. The logged quota error and the pinned Nexus fallback. "When the quota died, the fallback
    reviewed, and the conductor wrote five more milestones itself."
-4. (28-40 s) IDE MCP call returning zero problems; Qodana green check. "The IDE's MCP server verified
-   every fix, Qodana gated every push."
-5. (40-55 s) The finished Atlas, report, counter card. "Sightline: built by agents, directed by a human,
+4. The MCP and Qodana log receipts, then the PyCharm clip: no problems found. "The IDE's MCP server
+   verified every fix, Qodana gated every push."
+5. The finished Atlas, report, counter card. "Sightline: built by agents, directed by a human,
    evidence in every number."

@@ -27,6 +27,14 @@ Coverage: **193 series, 471 games, 9,862 rounds, 55 teams, 13 maps** (Cloud9, Cl
 
 Filters live in the URL, so a coach can paste a link to exactly the situation they mean. Color scales are color-blind-safe, every control is keyboard-reachable, and maps are drawn from position-density rasters, no Riot artwork.
 
+## Screens
+
+![Utility Atlas: FlyQuest Red on Haven, setup fingerprints with round counts](docs/screenshots/01-atlas-haven.png)
+
+![Counter Plan: rule-gated cards with the evidence expanded](docs/screenshots/05-counter.png)
+
+![Self-Scout: Cloud9 GC's predictability gauge and readable habits](docs/screenshots/06-selfscout.png)
+
 ## Sponsors and tools
 
 | Tool / partner | What it did on this project |

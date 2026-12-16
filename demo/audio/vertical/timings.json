@@ -1,0 +1,332 @@
+{
+  "v-1.mp3": {
+    "text": "One AI agent conducted, another built. Six Juni tasks became the whole app.",
+    "words": [
+      {
+        "word": "One",
+        "start": 0.06,
+        "end": 0.18
+      },
+      {
+        "word": "AI",
+        "start": 0.26,
+        "end": 0.5
+      },
+      {
+        "word": "agent",
+        "start": 0.58,
+        "end": 0.82
+      },
+      {
+        "word": "conducted,",
+        "start": 0.88,
+        "end": 1.44
+      },
+      {
+        "word": "another",
+        "start": 1.58,
+        "end": 1.88
+      },
+      {
+        "word": "built.",
+        "start": 1.98,
+        "end": 2.26
+      },
+      {
+        "word": "Six",
+        "start": 2.64,
+        "end": 2.88
+      },
+      {
+        "word": "Juni",
+        "start": 2.94,
+        "end": 3.16
+      },
+      {
+        "word": "tasks",
+        "start": 3.24,
+        "end": 3.76
+      },
+      {
+        "word": "became",
+        "start": 3.82,
+        "end": 4.059
+      },
+      {
+        "word": "the",
+        "start": 4.1,
+        "end": 4.18
+      },
+      {
+        "word": "whole",
+        "start": 4.22,
+        "end": 4.4
+      },
+      {
+        "word": "app.",
+        "start": 4.52,
+        "end": 4.74
+      }
+    ]
+  },
+  "v-2.mp3": {
+    "text": "Thirteen dollars of JetBrains AI credits, one commit per task.",
+    "words": [
+      {
+        "word": "Thirteen",
+        "start": 0.1,
+        "end": 0.4
+      },
+      {
+        "word": "dollars",
+        "start": 0.48,
+        "end": 0.82
+      },
+      {
+        "word": "of",
+        "start": 0.88,
+        "end": 0.96
+      },
+      {
+        "word": "JetBrains",
+        "start": 1.02,
+        "end": 1.5
+      },
+      {
+        "word": "AI",
+        "start": 1.56,
+        "end": 1.78
+      },
+      {
+        "word": "credits,",
+        "start": 1.86,
+        "end": 2.32
+      },
+      {
+        "word": "one",
+        "start": 2.66,
+        "end": 2.82
+      },
+      {
+        "word": "commit",
+        "start": 2.88,
+        "end": 3.14
+      },
+      {
+        "word": "per",
+        "start": 3.18,
+        "end": 3.28
+      },
+      {
+        "word": "task.",
+        "start": 3.36,
+        "end": 3.82
+      }
+    ]
+  },
+  "v-3.mp3": {
+    "text": "When the quota died, the fallback reviewed, and the conductor wrote five more milestones itself.",
+    "words": [
+      {
+        "word": "When",
+        "start": 0.1,
+        "end": 0.2
+      },
+      {
+        "word": "the",
+        "start": 0.22,
+        "end": 0.3
+      },
+      {
+        "word": "quota",
+        "start": 0.34,
+        "end": 0.58
+      },
+      {
+        "word": "died,",
+        "start": 0.66,
+        "end": 1.0
+      },
+      {
+        "word": "the",
+        "start": 1.08,
+        "end": 1.16
+      },
+      {
+        "word": "fallback",
+        "start": 1.2,
+        "end": 1.58
+      },
+      {
+        "word": "reviewed,",
+        "start": 1.62,
+        "end": 2.02
+      },
+      {
+        "word": "and",
+        "start": 2.3,
+        "end": 2.36
+      },
+      {
+        "word": "the",
+        "start": 2.4,
+        "end": 2.46
+      },
+      {
+        "word": "conductor",
+        "start": 2.5,
+        "end": 2.9
+      },
+      {
+        "word": "wrote",
+        "start": 2.96,
+        "end": 3.16
+      },
+      {
+        "word": "five",
+        "start": 3.24,
+        "end": 3.48
+      },
+      {
+        "word": "more",
+        "start": 3.54,
+        "end": 3.66
+      },
+      {
+        "word": "milestones",
+        "start": 3.72,
+        "end": 4.24
+      },
+      {
+        "word": "itself.",
+        "start": 4.3,
+        "end": 4.8
+      }
+    ]
+  },
+  "v-4.mp3": {
+    "text": "The IDE's MCP server verified every fix. Kadana gated every push.",
+    "words": [
+      {
+        "word": "The",
+        "start": 0.1,
+        "end": 0.16
+      },
+      {
+        "word": "IDE's",
+        "start": 0.26,
+        "end": 0.92
+      },
+      {
+        "word": "MCP",
+        "start": 1.04,
+        "end": 1.56
+      },
+      {
+        "word": "server",
+        "start": 1.66,
+        "end": 2.02
+      },
+      {
+        "word": "verified",
+        "start": 2.14,
+        "end": 2.62
+      },
+      {
+        "word": "every",
+        "start": 2.68,
+        "end": 2.88
+      },
+      {
+        "word": "fix.",
+        "start": 2.98,
+        "end": 3.4
+      },
+      {
+        "word": "Kadana",
+        "start": 3.92,
+        "end": 4.34
+      },
+      {
+        "word": "gated",
+        "start": 4.4,
+        "end": 4.68
+      },
+      {
+        "word": "every",
+        "start": 4.74,
+        "end": 4.92
+      },
+      {
+        "word": "push.",
+        "start": 5.04,
+        "end": 5.4
+      }
+    ]
+  },
+  "v-5.mp3": {
+    "text": "Sightline. Built by agents, directed by a human, evidence in every number.",
+    "words": [
+      {
+        "word": "Sightline.",
+        "start": 0.08,
+        "end": 0.64
+      },
+      {
+        "word": "Built",
+        "start": 1.26,
+        "end": 1.46
+      },
+      {
+        "word": "by",
+        "start": 1.5,
+        "end": 1.66
+      },
+      {
+        "word": "agents,",
+        "start": 1.72,
+        "end": 2.2
+      },
+      {
+        "word": "directed",
+        "start": 2.44,
+        "end": 2.84
+      },
+      {
+        "word": "by",
+        "start": 2.9,
+        "end": 3.0
+      },
+      {
+        "word": "a",
+        "start": 3.06,
+        "end": 3.12
+      },
+      {
+        "word": "human,",
+        "start": 3.18,
+        "end": 3.54
+      },
+      {
+        "word": "evidence",
+        "start": 3.82,
+        "end": 4.22
+      },
+      {
+        "word": "in",
+        "start": 4.28,
+        "end": 4.38
+      },
+      {
+        "word": "every",
+        "start": 4.46,
+        "end": 4.64
+      },
+      {
+        "word": "number.",
+        "start": 4.72,
+        "end": 5.08
+      }
+    ]
+  }
+}

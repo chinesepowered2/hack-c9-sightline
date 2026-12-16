@@ -1,0 +1,1297 @@
+{
+  "scene-1.mp3": {
+    "text": "Scouting a Valorant opponent still means hours of VOD review. Sightline turns official grid match data into a tactical board your coach can read in seconds. This is Cloud9 Game Changers preparing for FlyQuest Red.",
+    "words": [
+      {
+        "word": "Scouting",
+        "start": 0.1,
+        "end": 0.44
+      },
+      {
+        "word": "a",
+        "start": 0.48,
+        "end": 0.54
+      },
+      {
+        "word": "Valorant",
+        "start": 0.58,
+        "end": 1.02
+      },
+      {
+        "word": "opponent",
+        "start": 1.06,
+        "end": 1.5
+      },
+      {
+        "word": "still",
+        "start": 1.64,
+        "end": 1.82
+      },
+      {
+        "word": "means",
+        "start": 1.88,
+        "end": 2.24
+      },
+      {
+        "word": "hours",
+        "start": 2.32,
+        "end": 2.6
+      },
+      {
+        "word": "of",
+        "start": 2.64,
+        "end": 2.7
+      },
+      {
+        "word": "VOD",
+        "start": 2.76,
+        "end": 3.08
+      },
+      {
+        "word": "review.",
+        "start": 3.16,
+        "end": 3.52
+      },
+      {
+        "word": "Sightline",
+        "start": 4.42,
+        "end": 4.88
+      },
+      {
+        "word": "turns",
+        "start": 4.96,
+        "end": 5.2
+      },
+      {
+        "word": "official",
+        "start": 5.24,
+        "end": 5.58
+      },
+      {
+        "word": "grid",
+        "start": 5.66,
+        "end": 5.84
+      },
+      {
+        "word": "match",
+        "start": 5.9,
+        "end": 6.12
+      },
+      {
+        "word": "data",
+        "start": 6.16,
+        "end": 6.52
+      },
+      {
+        "word": "into",
+        "start": 6.62,
+        "end": 6.8
+      },
+      {
+        "word": "a",
+        "start": 6.84,
+        "end": 6.9
+      },
+      {
+        "word": "tactical",
+        "start": 6.94,
+        "end": 7.36
+      },
+      {
+        "word": "board",
+        "start": 7.44,
+        "end": 7.7
+      },
+      {
+        "word": "your",
+        "start": 7.74,
+        "end": 7.84
+      },
+      {
+        "word": "coach",
+        "start": 7.9,
+        "end": 8.1
+      },
+      {
+        "word": "can",
+        "start": 8.16,
+        "end": 8.26
+      },
+      {
+        "word": "read",
+        "start": 8.32,
+        "end": 8.46
+      },
+      {
+        "word": "in",
+        "start": 8.5,
+        "end": 8.62
+      },
+      {
+        "word": "seconds.",
+        "start": 8.68,
+        "end": 9.18
+      },
+      {
+        "word": "This",
+        "start": 9.82,
+        "end": 9.94
+      },
+      {
+        "word": "is",
+        "start": 9.98,
+        "end": 10.1
+      },
+      {
+        "word": "Cloud9",
+        "start": 10.16,
+        "end": 10.7
+      },
+      {
+        "word": "Game",
+        "start": 10.78,
+        "end": 10.94
+      },
+      {
+        "word": "Changers",
+        "start": 11.0,
+        "end": 11.44
+      },
+      {
+        "word": "preparing",
+        "start": 11.5,
+        "end": 11.94
+      },
+      {
+        "word": "for",
+        "start": 11.98,
+        "end": 12.08
+      },
+      {
+        "word": "FlyQuest",
+        "start": 12.14,
+        "end": 12.66
+      },
+      {
+        "word": "Red.",
+        "start": 12.74,
+        "end": 13.02
+      }
+    ]
+  },
+  "scene-2.mp3": {
+    "text": "Every utility landing spot is estimated from the thrower's position, aim, and velocity, and validated against real damage events. This Killjoy Alarm Bot setup from JazzyK1Ns shows up in 65 of 88 defense rounds, 74%, across six matches. The heatmap answers where, the slider answers when.",
+    "words": [
+      {
+        "word": "Every",
+        "start": 0.08,
+        "end": 0.28
+      },
+      {
+        "word": "utility",
+        "start": 0.34,
+        "end": 0.72
+      },
+      {
+        "word": "landing",
+        "start": 0.8,
+        "end": 1.08
+      },
+      {
+        "word": "spot",
+        "start": 1.2,
+        "end": 1.44
+      },
+      {
+        "word": "is",
+        "start": 1.5,
+        "end": 1.64
+      },
+      {
+        "word": "estimated",
+        "start": 1.72,
+        "end": 2.22
+      },
+      {
+        "word": "from",
+        "start": 2.26,
+        "end": 2.36
+      },
+      {
+        "word": "the",
+        "start": 2.4,
+        "end": 2.5
+      },
+      {
+        "word": "thrower's",
+        "start": 2.52,
+        "end": 2.9
+      },
+      {
+        "word": "position,",
+        "start": 2.98,
+        "end": 3.48
+      },
+      {
+        "word": "aim,",
+        "start": 3.94,
+        "end": 4.08
+      },
+      {
+        "word": "and",
+        "start": 4.12,
+        "end": 4.2
+      },
+      {
+        "word": "velocity,",
+        "start": 4.24,
+        "end": 4.78
+      },
+      {
+        "word": "and",
+        "start": 5.24,
+        "end": 5.34
+      },
+      {
+        "word": "validated",
+        "start": 5.4,
+        "end": 5.86
+      },
+      {
+        "word": "against",
+        "start": 5.92,
+        "end": 6.18
+      },
+      {
+        "word": "real",
+        "start": 6.24,
+        "end": 6.38
+      },
+      {
+        "word": "damage",
+        "start": 6.46,
+        "end": 6.72
+      },
+      {
+        "word": "events.",
+        "start": 6.76,
+        "end": 7.2
+      },
+      {
+        "word": "This",
+        "start": 7.96,
+        "end": 8.1
+      },
+      {
+        "word": "Killjoy",
+        "start": 8.14,
+        "end": 8.54
+      },
+      {
+        "word": "Alarm",
+        "start": 8.58,
+        "end": 8.84
+      },
+      {
+        "word": "Bot",
+        "start": 8.9,
+        "end": 9.06
+      },
+      {
+        "word": "setup",
+        "start": 9.14,
+        "end": 9.42
+      },
+      {
+        "word": "from",
+        "start": 9.48,
+        "end": 9.64
+      },
+      {
+        "word": "JazzyK1Ns",
+        "start": 9.68,
+        "end": 10.64
+      },
+      {
+        "word": "shows",
+        "start": 10.98,
+        "end": 11.16
+      },
+      {
+        "word": "up",
+        "start": 11.22,
+        "end": 11.3
+      },
+      {
+        "word": "in",
+        "start": 11.34,
+        "end": 11.46
+      },
+      {
+        "word": "65",
+        "start": 11.5,
+        "end": 12.18
+      },
+      {
+        "word": "of",
+        "start": 12.24,
+        "end": 12.34
+      },
+      {
+        "word": "88",
+        "start": 12.38,
+        "end": 12.78
+      },
+      {
+        "word": "defense",
+        "start": 12.82,
+        "end": 13.14
+      },
+      {
+        "word": "rounds,",
+        "start": 13.22,
+        "end": 13.56
+      },
+      {
+        "word": "74%,",
+        "start": 13.92,
+        "end": 14.86
+      },
+      {
+        "word": "across",
+        "start": 15.26,
+        "end": 15.68
+      },
+      {
+        "word": "six",
+        "start": 15.84,
+        "end": 16.02
+      },
+      {
+        "word": "matches.",
+        "start": 16.079,
+        "end": 16.58
+      },
+      {
+        "word": "The",
+        "start": 17.28,
+        "end": 17.36
+      },
+      {
+        "word": "heatmap",
+        "start": 17.4,
+        "end": 17.74
+      },
+      {
+        "word": "answers",
+        "start": 17.82,
+        "end": 18.16
+      },
+      {
+        "word": "where,",
+        "start": 18.26,
+        "end": 18.54
+      },
+      {
+        "word": "the",
+        "start": 18.96,
+        "end": 19.06
+      },
+      {
+        "word": "slider",
+        "start": 19.1,
+        "end": 19.44
+      },
+      {
+        "word": "answers",
+        "start": 19.52,
+        "end": 19.86
+      },
+      {
+        "word": "when.",
+        "start": 19.92,
+        "end": 20.22
+      }
+    ]
+  },
+  "scene-3.mp3": {
+    "text": "The operator profiler tracks who actually holds the op from inventory data, not guesses. On Haven, the op shows up at A site in 21 of 44 early rounds, 48%, mostly in Edith's hands. Across that window, 15 op kills against six deaths holding. That is the kind of timing you can plan around.",
+    "words": [
+      {
+        "word": "The",
+        "start": 0.1,
+        "end": 0.2
+      },
+      {
+        "word": "operator",
+        "start": 0.26,
+        "end": 0.68
+      },
+      {
+        "word": "profiler",
+        "start": 0.74,
+        "end": 1.22
+      },
+      {
+        "word": "tracks",
+        "start": 1.32,
+        "end": 1.62
+      },
+      {
+        "word": "who",
+        "start": 1.66,
+        "end": 1.78
+      },
+      {
+        "word": "actually",
+        "start": 1.88,
+        "end": 2.28
+      },
+      {
+        "word": "holds",
+        "start": 2.36,
+        "end": 2.66
+      },
+      {
+        "word": "the",
+        "start": 2.72,
+        "end": 2.82
+      },
+      {
+        "word": "op",
+        "start": 2.9,
+        "end": 3.14
+      },
+      {
+        "word": "from",
+        "start": 3.58,
+        "end": 3.74
+      },
+      {
+        "word": "inventory",
+        "start": 3.8,
+        "end": 4.24
+      },
+      {
+        "word": "data,",
+        "start": 4.32,
+        "end": 4.62
+      },
+      {
+        "word": "not",
+        "start": 5.2,
+        "end": 5.38
+      },
+      {
+        "word": "guesses.",
+        "start": 5.42,
+        "end": 5.94
+      },
+      {
+        "word": "On",
+        "start": 7.04,
+        "end": 7.18
+      },
+      {
+        "word": "Haven,",
+        "start": 7.24,
+        "end": 7.6
+      },
+      {
+        "word": "the",
+        "start": 7.68,
+        "end": 7.82
+      },
+      {
+        "word": "op",
+        "start": 7.92,
+        "end": 8.1
+      },
+      {
+        "word": "shows",
+        "start": 8.18,
+        "end": 8.42
+      },
+      {
+        "word": "up",
+        "start": 8.52,
+        "end": 8.62
+      },
+      {
+        "word": "at",
+        "start": 8.64,
+        "end": 8.78
+      },
+      {
+        "word": "A",
+        "start": 8.86,
+        "end": 9.02
+      },
+      {
+        "word": "site",
+        "start": 9.1,
+        "end": 9.34
+      },
+      {
+        "word": "in",
+        "start": 9.38,
+        "end": 9.5
+      },
+      {
+        "word": "21",
+        "start": 9.54,
+        "end": 10.04
+      },
+      {
+        "word": "of",
+        "start": 10.06,
+        "end": 10.16
+      },
+      {
+        "word": "44",
+        "start": 10.2,
+        "end": 10.7
+      },
+      {
+        "word": "early",
+        "start": 10.78,
+        "end": 10.98
+      },
+      {
+        "word": "rounds,",
+        "start": 11.06,
+        "end": 11.5
+      },
+      {
+        "word": "48%,",
+        "start": 12.12,
+        "end": 12.84
+      },
+      {
+        "word": "mostly",
+        "start": 13.34,
+        "end": 13.68
+      },
+      {
+        "word": "in",
+        "start": 13.72,
+        "end": 13.84
+      },
+      {
+        "word": "Edith's",
+        "start": 13.9,
+        "end": 14.18
+      },
+      {
+        "word": "hands.",
+        "start": 14.22,
+        "end": 14.7
+      },
+      {
+        "word": "Across",
+        "start": 15.64,
+        "end": 15.98
+      },
+      {
+        "word": "that",
+        "start": 16.02,
+        "end": 16.14
+      },
+      {
+        "word": "window,",
+        "start": 16.18,
+        "end": 16.58
+      },
+      {
+        "word": "15",
+        "start": 17.28,
+        "end": 17.74
+      },
+      {
+        "word": "op",
+        "start": 17.84,
+        "end": 18.04
+      },
+      {
+        "word": "kills",
+        "start": 18.14,
+        "end": 18.42
+      },
+      {
+        "word": "against",
+        "start": 18.46,
+        "end": 18.74
+      },
+      {
+        "word": "six",
+        "start": 18.8,
+        "end": 19.02
+      },
+      {
+        "word": "deaths",
+        "start": 19.06,
+        "end": 19.28
+      },
+      {
+        "word": "holding.",
+        "start": 19.34,
+        "end": 19.74
+      },
+      {
+        "word": "That",
+        "start": 20.44,
+        "end": 20.54
+      },
+      {
+        "word": "is",
+        "start": 20.58,
+        "end": 20.66
+      },
+      {
+        "word": "the",
+        "start": 20.7,
+        "end": 20.78
+      },
+      {
+        "word": "kind",
+        "start": 20.82,
+        "end": 20.98
+      },
+      {
+        "word": "of",
+        "start": 21.02,
+        "end": 21.1
+      },
+      {
+        "word": "timing",
+        "start": 21.14,
+        "end": 21.48
+      },
+      {
+        "word": "you",
+        "start": 21.54,
+        "end": 21.6
+      },
+      {
+        "word": "can",
+        "start": 21.64,
+        "end": 21.78
+      },
+      {
+        "word": "plan",
+        "start": 21.82,
+        "end": 22.04
+      },
+      {
+        "word": "around.",
+        "start": 22.1,
+        "end": 22.52
+      }
+    ]
+  },
+  "scene-4.mp3": {
+    "text": "Strong tendencies become counter cards, deterministic rules with the evidence attached. FlyQuest Red Wall, a site with Viper every single defense round on split, 21 of 21. Clear it before you execute. No chatbot, no vibes. Every card carries its rounds and matches.",
+    "words": [
+      {
+        "word": "Strong",
+        "start": 0.12,
+        "end": 0.36
+      },
+      {
+        "word": "tendencies",
+        "start": 0.46,
+        "end": 1.02
+      },
+      {
+        "word": "become",
+        "start": 1.06,
+        "end": 1.32
+      },
+      {
+        "word": "counter",
+        "start": 1.38,
+        "end": 1.66
+      },
+      {
+        "word": "cards,",
+        "start": 1.74,
+        "end": 2.16
+      },
+      {
+        "word": "deterministic",
+        "start": 2.54,
+        "end": 3.2
+      },
+      {
+        "word": "rules",
+        "start": 3.3,
+        "end": 3.66
+      },
+      {
+        "word": "with",
+        "start": 3.68,
+        "end": 3.78
+      },
+      {
+        "word": "the",
+        "start": 3.82,
+        "end": 3.9
+      },
+      {
+        "word": "evidence",
+        "start": 3.98,
+        "end": 4.32
+      },
+      {
+        "word": "attached.",
+        "start": 4.38,
+        "end": 4.88
+      },
+      {
+        "word": "FlyQuest",
+        "start": 5.52,
+        "end": 6.1
+      },
+      {
+        "word": "Red",
+        "start": 6.2,
+        "end": 6.34
+      },
+      {
+        "word": "Wall,",
+        "start": 6.42,
+        "end": 6.7
+      },
+      {
+        "word": "a",
+        "start": 7.64,
+        "end": 7.7
+      },
+      {
+        "word": "site",
+        "start": 7.78,
+        "end": 8.02
+      },
+      {
+        "word": "with",
+        "start": 8.06,
+        "end": 8.2
+      },
+      {
+        "word": "Viper",
+        "start": 8.26,
+        "end": 8.6
+      },
+      {
+        "word": "every",
+        "start": 8.72,
+        "end": 8.9
+      },
+      {
+        "word": "single",
+        "start": 9.0,
+        "end": 9.2
+      },
+      {
+        "word": "defense",
+        "start": 9.24,
+        "end": 9.58
+      },
+      {
+        "word": "round",
+        "start": 9.64,
+        "end": 9.84
+      },
+      {
+        "word": "on",
+        "start": 9.88,
+        "end": 10.0
+      },
+      {
+        "word": "split,",
+        "start": 10.1,
+        "end": 10.4
+      },
+      {
+        "word": "21",
+        "start": 10.88,
+        "end": 11.34
+      },
+      {
+        "word": "of",
+        "start": 11.38,
+        "end": 11.46
+      },
+      {
+        "word": "21.",
+        "start": 11.5,
+        "end": 12.04
+      },
+      {
+        "word": "Clear",
+        "start": 12.92,
+        "end": 13.12
+      },
+      {
+        "word": "it",
+        "start": 13.16,
+        "end": 13.22
+      },
+      {
+        "word": "before",
+        "start": 13.26,
+        "end": 13.5
+      },
+      {
+        "word": "you",
+        "start": 13.54,
+        "end": 13.62
+      },
+      {
+        "word": "execute.",
+        "start": 13.68,
+        "end": 14.16
+      },
+      {
+        "word": "No",
+        "start": 15.0,
+        "end": 15.1
+      },
+      {
+        "word": "chatbot,",
+        "start": 15.18,
+        "end": 15.7
+      },
+      {
+        "word": "no",
+        "start": 16.02,
+        "end": 16.16
+      },
+      {
+        "word": "vibes.",
+        "start": 16.239,
+        "end": 16.72
+      },
+      {
+        "word": "Every",
+        "start": 17.16,
+        "end": 17.38
+      },
+      {
+        "word": "card",
+        "start": 17.46,
+        "end": 17.74
+      },
+      {
+        "word": "carries",
+        "start": 17.8,
+        "end": 18.06
+      },
+      {
+        "word": "its",
+        "start": 18.1,
+        "end": 18.22
+      },
+      {
+        "word": "rounds",
+        "start": 18.3,
+        "end": 18.58
+      },
+      {
+        "word": "and",
+        "start": 18.6,
+        "end": 18.68
+      },
+      {
+        "word": "matches.",
+        "start": 18.74,
+        "end": 19.28
+      }
+    ]
+  },
+  "scene-5.mp3": {
+    "text": "One click builds the printable dossier, one page per map. Default setups, op habits, pistol tendencies, and the top three exploitable patterns. Print it, mark it up, bring it to the server.",
+    "words": [
+      {
+        "word": "One",
+        "start": 0.06,
+        "end": 0.2
+      },
+      {
+        "word": "click",
+        "start": 0.28,
+        "end": 0.56
+      },
+      {
+        "word": "builds",
+        "start": 0.62,
+        "end": 0.94
+      },
+      {
+        "word": "the",
+        "start": 0.98,
+        "end": 1.04
+      },
+      {
+        "word": "printable",
+        "start": 1.08,
+        "end": 1.42
+      },
+      {
+        "word": "dossier,",
+        "start": 1.48,
+        "end": 2.02
+      },
+      {
+        "word": "one",
+        "start": 2.6,
+        "end": 2.74
+      },
+      {
+        "word": "page",
+        "start": 2.82,
+        "end": 3.1
+      },
+      {
+        "word": "per",
+        "start": 3.14,
+        "end": 3.26
+      },
+      {
+        "word": "map.",
+        "start": 3.32,
+        "end": 3.6
+      },
+      {
+        "word": "Default",
+        "start": 4.38,
+        "end": 4.74
+      },
+      {
+        "word": "setups,",
+        "start": 4.8,
+        "end": 5.26
+      },
+      {
+        "word": "op",
+        "start": 5.64,
+        "end": 5.78
+      },
+      {
+        "word": "habits,",
+        "start": 5.82,
+        "end": 6.3
+      },
+      {
+        "word": "pistol",
+        "start": 6.64,
+        "end": 6.92
+      },
+      {
+        "word": "tendencies,",
+        "start": 6.98,
+        "end": 7.68
+      },
+      {
+        "word": "and",
+        "start": 8.08,
+        "end": 8.16
+      },
+      {
+        "word": "the",
+        "start": 8.18,
+        "end": 8.26
+      },
+      {
+        "word": "top",
+        "start": 8.34,
+        "end": 8.6
+      },
+      {
+        "word": "three",
+        "start": 8.64,
+        "end": 8.92
+      },
+      {
+        "word": "exploitable",
+        "start": 8.98,
+        "end": 9.58
+      },
+      {
+        "word": "patterns.",
+        "start": 9.64,
+        "end": 10.2
+      },
+      {
+        "word": "Print",
+        "start": 10.9,
+        "end": 11.12
+      },
+      {
+        "word": "it,",
+        "start": 11.18,
+        "end": 11.3
+      },
+      {
+        "word": "mark",
+        "start": 11.7,
+        "end": 11.88
+      },
+      {
+        "word": "it",
+        "start": 11.92,
+        "end": 11.98
+      },
+      {
+        "word": "up,",
+        "start": 12.08,
+        "end": 12.22
+      },
+      {
+        "word": "bring",
+        "start": 12.64,
+        "end": 12.8
+      },
+      {
+        "word": "it",
+        "start": 12.82,
+        "end": 12.9
+      },
+      {
+        "word": "to",
+        "start": 12.94,
+        "end": 13.0
+      },
+      {
+        "word": "the",
+        "start": 13.06,
+        "end": 13.12
+      },
+      {
+        "word": "server.",
+        "start": 13.2,
+        "end": 13.56
+      }
+    ]
+  },
+  "scene-6.mp3": {
+    "text": "And it scouts you too. Cloud9 Game Changers score 0.91 on Haven. Varied, hard to prep against, and the habits list still flags the few repeats worth fixing. Cloud9's main roster, 2025 season, same board.",
+    "words": [
+      {
+        "word": "And",
+        "start": 0.08,
+        "end": 0.16
+      },
+      {
+        "word": "it",
+        "start": 0.2,
+        "end": 0.28
+      },
+      {
+        "word": "scouts",
+        "start": 0.34,
+        "end": 0.62
+      },
+      {
+        "word": "you",
+        "start": 0.66,
+        "end": 0.76
+      },
+      {
+        "word": "too.",
+        "start": 0.82,
+        "end": 1.04
+      },
+      {
+        "word": "Cloud9",
+        "start": 1.94,
+        "end": 2.42
+      },
+      {
+        "word": "Game",
+        "start": 2.48,
+        "end": 2.66
+      },
+      {
+        "word": "Changers",
+        "start": 2.72,
+        "end": 3.2
+      },
+      {
+        "word": "score",
+        "start": 3.28,
+        "end": 3.52
+      },
+      {
+        "word": "0.91",
+        "start": 3.58,
+        "end": 4.6
+      },
+      {
+        "word": "on",
+        "start": 4.64,
+        "end": 4.72
+      },
+      {
+        "word": "Haven.",
+        "start": 4.78,
+        "end": 5.16
+      },
+      {
+        "word": "Varied,",
+        "start": 5.7,
+        "end": 6.06
+      },
+      {
+        "word": "hard",
+        "start": 6.18,
+        "end": 6.36
+      },
+      {
+        "word": "to",
+        "start": 6.4,
+        "end": 6.46
+      },
+      {
+        "word": "prep",
+        "start": 6.5,
+        "end": 6.66
+      },
+      {
+        "word": "against,",
+        "start": 6.72,
+        "end": 7.14
+      },
+      {
+        "word": "and",
+        "start": 7.24,
+        "end": 7.32
+      },
+      {
+        "word": "the",
+        "start": 7.36,
+        "end": 7.42
+      },
+      {
+        "word": "habits",
+        "start": 7.48,
+        "end": 7.78
+      },
+      {
+        "word": "list",
+        "start": 7.84,
+        "end": 8.1
+      },
+      {
+        "word": "still",
+        "start": 8.26,
+        "end": 8.44
+      },
+      {
+        "word": "flags",
+        "start": 8.48,
+        "end": 8.8
+      },
+      {
+        "word": "the",
+        "start": 8.84,
+        "end": 8.92
+      },
+      {
+        "word": "few",
+        "start": 8.98,
+        "end": 9.12
+      },
+      {
+        "word": "repeats",
+        "start": 9.16,
+        "end": 9.56
+      },
+      {
+        "word": "worth",
+        "start": 9.6,
+        "end": 9.78
+      },
+      {
+        "word": "fixing.",
+        "start": 9.84,
+        "end": 10.24
+      },
+      {
+        "word": "Cloud9's",
+        "start": 11.56,
+        "end": 12.04
+      },
+      {
+        "word": "main",
+        "start": 12.1,
+        "end": 12.24
+      },
+      {
+        "word": "roster,",
+        "start": 12.3,
+        "end": 12.72
+      },
+      {
+        "word": "2025",
+        "start": 13.32,
+        "end": 14.02
+      },
+      {
+        "word": "season,",
+        "start": 14.12,
+        "end": 14.5
+      },
+      {
+        "word": "same",
+        "start": 15.16,
+        "end": 15.34
+      },
+      {
+        "word": "board.",
+        "start": 15.4,
+        "end": 15.68
+      }
+    ]
+  },
+  "scene-7.mp3": {
+    "text": "Sightline, built with JetBrains, powered by Grid.",
+    "words": [
+      {
+        "word": "Sightline,",
+        "start": 0.08,
+        "end": 0.6
+      },
+      {
+        "word": "built",
+        "start": 1.22,
+        "end": 1.36
+      },
+      {
+        "word": "with",
+        "start": 1.4,
+        "end": 1.5
+      },
+      {
+        "word": "JetBrains,",
+        "start": 1.54,
+        "end": 2.24
+      },
+      {
+        "word": "powered",
+        "start": 2.52,
+        "end": 2.78
+      },
+      {
+        "word": "by",
+        "start": 2.82,
+        "end": 2.94
+      },
+      {
+        "word": "Grid.",
+        "start": 2.98,
+        "end": 3.26
+      }
+    ]
+  }
+}

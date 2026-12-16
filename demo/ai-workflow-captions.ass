@@ -1,0 +1,23 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,54,&H00FFFFFF,&H00FFFFFF,&H00101010,&H90000000,-1,0,0,0,100,100,0,0,1,4,0,2,60,60,330,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.52,0:00:03.60,Cap,,0,0,0,,One AI agent conducted, another built: six
+Dialogue: 0,0:00:03.62,0:00:05.46,Cap,,0,0,0,,Junie tasks became the whole app.
+Dialogue: 0,0:00:09.56,0:00:12.54,Cap,,0,0,0,,Thirteen dollars of JetBrains AI credits, one
+Dialogue: 0,0:00:12.56,0:00:13.54,Cap,,0,0,0,,commit per task.
+Dialogue: 0,0:00:17.56,0:00:20.08,Cap,,0,0,0,,When the quota died, the fallback reviewed, and
+Dialogue: 0,0:00:20.10,0:00:21.96,Cap,,0,0,0,,the conductor wrote five more milestones
+Dialogue: 0,0:00:21.98,0:00:22.52,Cap,,0,0,0,,itself.
+Dialogue: 0,0:00:27.56,0:00:31.12,Cap,,0,0,0,,The IDE's MCP server verified every fix, Qodana
+Dialogue: 0,0:00:31.38,0:00:33.12,Cap,,0,0,0,,gated every push.
+Dialogue: 0,0:00:38.54,0:00:42.26,Cap,,0,0,0,,Sightline: built by agents, directed by a human,
+Dialogue: 0,0:00:42.28,0:00:43.80,Cap,,0,0,0,,evidence in every number.
