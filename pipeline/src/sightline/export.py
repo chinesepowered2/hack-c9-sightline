@@ -538,10 +538,19 @@ def _write_all_exports(
             "n_matches": int(mdata["n_matches"]),
         }
 
+    demo_raw = artifacts.get("demo")
+    demo_payload: dict[str, Any] | None = None
+    if isinstance(demo_raw, dict) and demo_raw.get("opponent_team_id"):
+        demo_payload = {
+            "opponent_team_id": str(demo_raw["opponent_team_id"]),
+            "basis": str(demo_raw.get("basis", "")),
+        }
+
     manifest_payload = {
         "code_version": str(artifacts.get("code_version", CODE_VERSION)),
         "generated_at": datetime.now(tz=UTC).isoformat(),
         "compression": "gzip",
+        "demo": demo_payload,
         "min_sample_default": MIN_SAMPLE_DEFAULT,
         "width_bins": UTILITY_BINS,
         "density_bins": DENSITY_BINS,

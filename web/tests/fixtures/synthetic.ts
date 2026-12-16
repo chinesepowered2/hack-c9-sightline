@@ -8,6 +8,10 @@ export const SYNTHETIC_MANIFEST: Manifest = {
   width_bins: 48,
   density_bins: 96,
   pruned_dimensions: [],
+  demo: {
+    opponent_team_id: '52324',
+    basis: 'most 2026 matches vs Cloud9 GC (3429), tie-break most total rounds',
+  },
   teams: [
     {
       team_id: '900',
@@ -16,6 +20,7 @@ export const SYNTHETIC_MANIFEST: Manifest = {
       n_matches: 4,
       n_rounds: 90,
       maps: ['ascent', 'haven'],
+      map_rounds: { ascent: 40, haven: 50 },
     },
     {
       team_id: '3429',
@@ -24,6 +29,7 @@ export const SYNTHETIC_MANIFEST: Manifest = {
       n_matches: 5,
       n_rounds: 110,
       maps: ['haven', 'pearl'],
+      map_rounds: { haven: 60, pearl: 50 },
     },
     {
       team_id: '79',
@@ -32,6 +38,7 @@ export const SYNTHETIC_MANIFEST: Manifest = {
       n_matches: 6,
       n_rounds: 130,
       maps: ['ascent', 'haven'],
+      map_rounds: { ascent: 60, haven: 70 },
     },
     {
       team_id: '52324',
@@ -40,6 +47,7 @@ export const SYNTHETIC_MANIFEST: Manifest = {
       n_matches: 5,
       n_rounds: 108,
       maps: ['haven', 'pearl'],
+      map_rounds: { haven: 54, pearl: 54 },
     },
     {
       team_id: '100',
@@ -48,6 +56,7 @@ export const SYNTHETIC_MANIFEST: Manifest = {
       n_matches: 3,
       n_rounds: 66,
       maps: ['pearl'],
+      map_rounds: { pearl: 66 },
     },
   ],
   maps: {

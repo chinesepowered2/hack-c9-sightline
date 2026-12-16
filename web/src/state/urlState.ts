@@ -34,7 +34,7 @@ export function isViewId(value: string): value is ViewId {
 }
 
 export function isOpWindowName(value: string): value is OpWindowName {
-  return value === '0-20' || value === '20-40' || value === '40+';
+  return value === 'freeze' || value === '0-20' || value === '20-40' || value === '40+';
 }
 
 export function pickDefaultSelfScoutTeamId(manifest: Manifest): string {

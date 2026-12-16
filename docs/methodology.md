@@ -54,35 +54,39 @@ cap bound the estimate, except wall-piercing knives), clamped to [0,1]. The Atla
 ## 4. Validation against real damage evidence
 
 For abilities that deal damage, the first ability-attributed damage event after a cast (same player, round,
-ability) gives a victim position to compare with the estimated landing spot. This is an upper bound on
-placement error: victims move after the trigger, turrets shoot at range, and a trigger radius exists.
+ability) gives a victim position to compare with the estimated landing spot. Pairing is strict: the damage
+must fall within 15 s of the cast AND before that player's next cast of the same ability in the round, and
+each damage event pairs to at most one cast. This is an upper bound on placement error: victims move after
+the trigger, turrets shoot at range, and a trigger radius exists.
 
 Measured on all 193 series (median error, p25-p75, n pairs; "fit" re-fits v0 by grid search on 70% of pairs
 and reports the median on the untouched 30% holdout):
 
 | ability | family | n | static median | fitted v0 | holdout median |
 |---|---|---|---|---|---|
-| shock-bolt | arc | 1885 | 13.1 m | 2500 | 9.7 m |
-| razorvine | arc | 1441 | 14.4 m | 3800 | 9.7 m |
-| snake-bite | arc | 1302 | 12.4 m | 3400 | 7.6 m |
-| paint-shells | arc | 1119 | 12.4 m | 2600 | 9.3 m |
-| guided-salvo | arc | 1039 | 20.3 m | 3200 | 17.7 m |
-| nanoswarm | arc | 760 | 12.8 m | 3600 | 8.7 m |
-| frag-ment | arc | 316 | 9.5 m | 2400 | 5.8 m |
-| trapwire | place | 194 | 14.8 m | n/a | n/a |
-| incendiary | arc | 176 | 12.5 m | 3300 | 6.6 m |
-| aftershock | arc | 170 | 10.5 m | 3400 | 6.0 m |
-| hot-hands | arc | 113 | 9.4 m | 2700 | 6.3 m |
-| turret | place | 102 | 21.4 m | n/a | n/a |
-| mosh-pit | arc | 87 | 13.7 m | 3700 | 9.7 m |
-| meddle | arc | 19 | 13.5 m | n/a | n/a |
+| shock-bolt | arc | 1394 | 11.1 m | 2600 | 8.4 m |
+| snake-bite | arc | 1279 | 12.2 m | 3600 | 7.6 m |
+| paint-shells | arc | 1085 | 12.2 m | 2600 | 9.1 m |
+| guided-salvo | arc | 741 | 17.1 m | 3500 | 16.1 m |
+| razorvine | arc | 401 | 16.8 m | 4000 | 9.0 m |
+| frag-ment | arc | 309 | 9.4 m | 2500 | 5.9 m |
+| nanoswarm | arc | 258 | 14.0 m | 3800 | 8.0 m |
+| incendiary | arc | 172 | 12.3 m | 3300 | 6.3 m |
+| aftershock | arc | 168 | 10.5 m | 3400 | 6.2 m |
+| hot-hands | arc | 110 | 9.3 m | 2800 | 6.2 m |
+| mosh-pit | arc | 86 | 13.4 m | 3700 | 9.4 m |
+| turret | place | 21 | 18.3 m | n/a | n/a |
+| meddle | arc | 18 | 13.4 m | n/a | n/a |
+| trapwire | place | 4 | 6.7 m | n/a | n/a |
 
 Interpretation: thrown mol lying area damage puts the victim inside the effect, so mol-family holdout
 medians of 6-9 m bound the true landing error; turret error mostly reflects turret range (the victim stands
 where it shoots, not where it was placed); guided-salvo is a homing ultimate, worst case as expected.
-Alarmbot, trademark and sonic-sensor deal no damage, so n=0: no evidence exists to validate them, their
-confidence stays prior-based and the UI says so. Fitted speeds are used at build time for exports; the
-static table remains the documented prior.
+Static placements pair rarely under the 15 s cap (trapwire n=4, turret n=21): trips and turrets usually
+trigger long after placement, so their evidence is thin by design rather than borrowed from unrelated
+later damage. Alarmbot, trademark and sonic-sensor deal no damage, so n=0: no evidence exists to validate
+them, their confidence stays prior-based and the UI says so. Fitted speeds are used at build time for
+exports; the static table remains the documented prior.
 
 ## 5. Movement ticks and Operator possession
 
@@ -124,7 +128,10 @@ detail. The evidence chip names the richest selected ability and its own margin,
 Cell tooltips count casts, not rounds ("12 casts / 87 rounds"), because a round can hold several casts.
 Counter-plan cards require support >= 60% AND >= 10 rounds and are pure deterministic templates over the
 aggregates; the exact scoring rules, including the first-contact cutoff and the predictability score,
-are in section 9.
+are in section 9. Cast time buckets are freeze, 0-10 through 80-90, and an open-ended 90+ (post-plant
+casts past 100 s stay in 90+, never clamped into a 90-100 box). Phase margins count round-sides: every
+round has a pre-plant phase, so "side:pre" counts all rounds on that side while "side:post" counts
+only rounds that reached a plant; the two intentionally differ.
 
 ## 8. What ships to the browser
 
@@ -142,8 +149,9 @@ every export, decompressing transparently and keeping every assertion.
 Support is always counted in distinct rounds, never in events or stretches, so a player who casts or
 re-peeks five times in one round contributes one round of support.
 
-- Operator setup windows. Merged defense stretches are split into time windows (0-20, 20-40,
-  40+ s) and described at two granularities. The setup map shows DBSCAN micro-clusters (eps 350 cm,
+- Operator setup windows. Merged defense stretches are split into time windows (freeze for
+  starts before round time 0, then 0-20, 20-40, 40+ s) and described at two granularities. Freeze-time
+  holding is shown in its own window and never counts toward early-round counter cards. The setup map shows DBSCAN micro-clusters (eps 350 cm,
   min 4 stretches) for exact angles. Cards and the Op headline use CALLOUT rollups: every merged
   stretch in the window is assigned to its nearest map anchor (the same callouts the map labels),
   and support is `callout rounds / window rounds` in distinct rounds, so two angles 10 m apart inside

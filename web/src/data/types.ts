@@ -12,6 +12,12 @@ export interface ManifestTeam {
   readonly n_matches: number;
   readonly n_rounds: number;
   readonly maps: readonly string[];
+  readonly map_rounds: Readonly<Record<string, number>>;
+}
+
+export interface ManifestDemo {
+  readonly opponent_team_id: string;
+  readonly basis: string;
 }
 
 export interface ManifestMapEntry {
@@ -49,6 +55,7 @@ export interface Manifest {
   readonly width_bins: number;
   readonly density_bins: number;
   readonly pruned_dimensions: readonly string[];
+  readonly demo: ManifestDemo | null;
   readonly teams: readonly ManifestTeam[];
   readonly maps: Readonly<Record<string, ManifestMapEntry>>;
   readonly validation: readonly ValidationRow[];
@@ -178,7 +185,7 @@ export interface TeamMapBundle {
   readonly fingerprint_coverage: readonly FingerprintCoverage[];
 }
 
-export type OpWindowName = '0-20' | '20-40' | '40+';
+export type OpWindowName = 'freeze' | '0-20' | '20-40' | '40+';
 export type AggressionKind = 'aggressive_forward' | 'passive_deep';
 
 export interface WeaponBuyRate {

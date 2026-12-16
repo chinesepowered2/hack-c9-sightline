@@ -3,6 +3,7 @@ import {
   aggregateCube,
   filterFingerprints,
   formatFingerprintShare,
+  timeBucketMatches,
   type AggregationFilters,
 } from '../src/data/aggregate';
 import { SYNTHETIC_TEAM_MAP, SYNTHETIC_TEAM_MAP_MICRO } from './fixtures/synthetic';
@@ -129,5 +130,20 @@ describe('fingerprint share math and filtering', () => {
     expect(listed[0]?.isLowSample).toBe(false);
     expect(listed[1]?.isLowSample).toBe(true);
     expect(listed[1]?.shareText).toBe('used in 5/22 defense rounds (23%)');
+  });
+});
+
+describe('time bucket window matching', () => {
+  it('keeps freeze, matches 90+ as open-ended, and honors slider ranges', () => {
+    expect(timeBucketMatches('freeze', 0, 100)).toBe(true);
+    expect(timeBucketMatches('freeze', 10, 100)).toBe(false);
+    expect(timeBucketMatches('90+', 0, 100)).toBe(true);
+    expect(timeBucketMatches('90+', 0, 90)).toBe(false);
+    expect(timeBucketMatches('90+', 95, 100)).toBe(true);
+    expect(timeBucketMatches('90+', 95, 95)).toBe(true);
+    expect(timeBucketMatches('90+', 80, 80)).toBe(false);
+    expect(timeBucketMatches('0-10', 0, 20)).toBe(true);
+    expect(timeBucketMatches('80-90', 85, 100)).toBe(true);
+    expect(timeBucketMatches('80-90', 90, 100)).toBe(false);
   });
 });

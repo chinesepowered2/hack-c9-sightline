@@ -190,6 +190,7 @@ describe('Report page-split and default map selection', () => {
           n_matches: 10,
           n_rounds: 200,
           maps: ['lotus', 'pearl', 'bind', 'haven'],
+          map_rounds: { lotus: 80, pearl: 50, bind: 40, haven: 30 },
         },
       ],
     };

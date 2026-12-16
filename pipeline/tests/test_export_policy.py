@@ -52,6 +52,7 @@ TOP_LEVEL_ALLOWLIST: dict[str, set[str]] = {
         "width_bins",
         "density_bins",
         "pruned_dimensions",
+        "demo",
         "teams",
         "maps",
         "validation",

@@ -79,6 +79,12 @@ export function timeBucketMatches(bucket: string, tMin: number, tMax: number): b
   if (bucket === 'freeze') {
     return tMin <= 0;
   }
+  if (bucket === '90+') {
+    if (tMin === tMax) {
+      return tMin >= 90;
+    }
+    return tMax > 90;
+  }
   const parts = bucket.split('-');
   if (parts.length !== 2) {
     return true;

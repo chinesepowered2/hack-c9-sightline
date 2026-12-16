@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import numpy as np
@@ -21,6 +22,17 @@ from sightline.estimator import Vec3, estimate_landing
 
 ARC_FIT_MIN_PAIRS = 30
 ARC_FIT_V0_GRID: tuple[float, ...] = tuple(float(v) for v in range(1000, 4100, 100))
+PAIR_MAX_DELAY_S = 15.0
+
+
+def _parse_ts(value: str) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed
 
 
 @dataclass(frozen=True)
@@ -95,67 +107,83 @@ def _pair_casts_with_damage(
         [ability],
     ).fetchall()
 
-    dmg_by_key: dict[tuple[str, str, int, str], list[tuple[str, float, float]]] = {}
+    dmg_by_key: dict[tuple[str, str, int, str], list[tuple[datetime | None, float, float]]] = {}
     for row in damages:
         key = (str(row[0]), str(row[1]), int(row[2]), str(row[3]))
-        dmg_by_key.setdefault(key, []).append((str(row[4]), float(row[5]), float(row[6])))
+        dmg_by_key.setdefault(key, []).append(
+            (_parse_ts(str(row[4])), float(row[5]), float(row[6]))
+        )
+
+    casts_by_key: dict[tuple[str, str, int, str], list[tuple[Any, ...]]] = {}
+    for row in casts:
+        key = (str(row[0]), str(row[1]), int(row[2]), str(row[4]))
+        casts_by_key.setdefault(key, []).append(row)
 
     pairs: list[_CastPair] = []
-    for row in casts:
-        series_id = str(row[0])
-        game_id = str(row[1])
-        round_num = int(row[2])
-        cast_time = str(row[3])
-        player_id = str(row[4])
-        est_x = float(row[5])
-        est_y = float(row[6])
-
+    for (series_id, game_id, round_num, player_id), rows in casts_by_key.items():
         candidates = dmg_by_key.get((series_id, game_id, round_num, player_id))
         if not candidates:
             continue
+        used: set[int] = set()
+        for idx, row in enumerate(rows):
+            cast_time = str(row[3])
+            cast_dt = _parse_ts(cast_time)
+            if cast_dt is None:
+                continue
+            est_x = float(row[5])
+            est_y = float(row[6])
 
-        matched: tuple[str, float, float] | None = None
-        for dmg_time, vx, vy in candidates:
-            if dmg_time >= cast_time:
-                matched = (dmg_time, vx, vy)
-                break
-        if matched is None:
-            continue
+            upper = cast_dt + timedelta(seconds=PAIR_MAX_DELAY_S)
+            if idx + 1 < len(rows):
+                next_dt = _parse_ts(str(rows[idx + 1][3]))
+                if next_dt is not None and next_dt < upper:
+                    upper = next_dt
 
-        _, victim_x, victim_y = matched
-        cast_pos = (
-            Vec3(float(row[7]), float(row[8]), float(row[9]))
-            if row[7] is not None and row[8] is not None and row[9] is not None
-            else None
-        )
-        cast_view = (
-            Vec3(float(row[10]), float(row[11]), float(row[12]))
-            if row[10] is not None and row[11] is not None and row[12] is not None
-            else None
-        )
-        cast_vel = (
-            Vec3(float(row[13]), float(row[14]), float(row[15]))
-            if row[13] is not None and row[14] is not None and row[15] is not None
-            else None
-        )
-        pairs.append(
-            _CastPair(
-                series_id=series_id,
-                game_id=game_id,
-                round_number=round_num,
-                occurred_at=cast_time,
-                est_x=est_x,
-                est_y=est_y,
-                cast_pos=cast_pos,
-                cast_view=cast_view,
-                cast_vel=cast_vel,
-                quality=str(row[16] or ""),
-                low_rate=bool(row[17]),
-                victim_x=victim_x,
-                victim_y=victim_y,
-                error_cm=math.hypot(est_x - victim_x, est_y - victim_y),
+            matched: tuple[float, float] | None = None
+            for j, (dmg_dt, vx, vy) in enumerate(candidates):
+                if j in used or dmg_dt is None:
+                    continue
+                if cast_dt <= dmg_dt < upper:
+                    used.add(j)
+                    matched = (vx, vy)
+                    break
+            if matched is None:
+                continue
+
+            victim_x, victim_y = matched
+            cast_pos = (
+                Vec3(float(row[7]), float(row[8]), float(row[9]))
+                if row[7] is not None and row[8] is not None and row[9] is not None
+                else None
             )
-        )
+            cast_view = (
+                Vec3(float(row[10]), float(row[11]), float(row[12]))
+                if row[10] is not None and row[11] is not None and row[12] is not None
+                else None
+            )
+            cast_vel = (
+                Vec3(float(row[13]), float(row[14]), float(row[15]))
+                if row[13] is not None and row[14] is not None and row[15] is not None
+                else None
+            )
+            pairs.append(
+                _CastPair(
+                    series_id=series_id,
+                    game_id=game_id,
+                    round_number=round_num,
+                    occurred_at=cast_time,
+                    est_x=est_x,
+                    est_y=est_y,
+                    cast_pos=cast_pos,
+                    cast_view=cast_view,
+                    cast_vel=cast_vel,
+                    quality=str(row[16] or ""),
+                    low_rate=bool(row[17]),
+                    victim_x=victim_x,
+                    victim_y=victim_y,
+                    error_cm=math.hypot(est_x - victim_x, est_y - victim_y),
+                )
+            )
     return pairs
 
 

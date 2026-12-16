@@ -37,8 +37,30 @@ const SYNTHETIC_PISTOL = {
 
 describe('runtime schema validators', () => {
   it('accepts valid synthetic manifest and team-map bundle', () => {
-    expect(validateManifest(SYNTHETIC_MANIFEST).code_version).toBe('0.4.0');
+    const manifest = validateManifest(SYNTHETIC_MANIFEST);
+    expect(manifest.code_version).toBe('0.4.0');
+    expect(manifest.demo?.opponent_team_id).toBe('52324');
+    expect(manifest.demo?.basis).toContain('Cloud9 GC');
+    expect(manifest.teams[0]?.map_rounds['ascent']).toBe(40);
     expect(validateTeamMapBundle(SYNTHETIC_TEAM_MAP).team_id).toBe('52324');
+  });
+
+  it('accepts a null demo and rejects teams without map_rounds', () => {
+    expect(validateManifest({ ...SYNTHETIC_MANIFEST, demo: null }).demo).toBeNull();
+    const brokenTeam = {
+      team_id: '900',
+      name: 'Zeta Alpha',
+      seasons: ['2026'],
+      n_matches: 4,
+      n_rounds: 90,
+      maps: ['ascent'],
+    };
+    expect(() =>
+      validateManifest({ ...SYNTHETIC_MANIFEST, teams: [brokenTeam] }),
+    ).toThrowError(/map_rounds/);
+    expect(() =>
+      validateManifest({ ...SYNTHETIC_MANIFEST, demo: { opponent_team_id: 42 } }),
+    ).toThrowError(/manifest\.demo/);
   });
 
   it('rejects malformed manifest with descriptive SchemaError instead of crashing', () => {

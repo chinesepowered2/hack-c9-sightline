@@ -27,10 +27,15 @@ export interface OpProfilerProps {
 }
 
 const WINDOW_TABS: readonly { readonly id: OpWindowName; readonly label: string }[] = [
+  { id: 'freeze', label: 'Freeze time' },
   { id: '0-20', label: '0-20 s' },
   { id: '20-40', label: '20-40 s' },
   { id: '40+', label: '40 s+' },
 ];
+
+function windowLabel(w: OpWindowName): string {
+  return w === 'freeze' ? 'freeze time' : `${w} s`;
+}
 
 const ROUND_TYPE_ORDER: readonly RoundType[] = ['pistol', 'eco', 'half', 'full'];
 
@@ -353,7 +358,7 @@ export function OpProfiler({
             {currentWindow !== undefined ? (
               <div className="op-window-summary" data-testid="op-window-summary">
                 <span>
-                  Window {currentWindow.window} s: <strong>n={currentWindow.n_stretches} stretches</strong> (
+                  Window {windowLabel(currentWindow.window)}: <strong>n={currentWindow.n_stretches} stretches</strong> (
                   {currentWindow.n_rounds} rounds, {currentWindow.n_matches}{' '}
                   {currentWindow.n_matches === 1 ? 'match' : 'matches'})
                 </span>
@@ -404,12 +409,12 @@ export function OpProfiler({
                 className="heatmap-canvas"
                 style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }}
                 tabIndex={0}
-                aria-label={`${teamHeading} ${filters.map} defense Operator setup map for ${activeWindow} seconds window`}
+                aria-label={`${teamHeading} ${filters.map} defense Operator setup map for ${windowLabel(activeWindow)} window`}
               />
               {loading ? <div className="canvas-overlay">Loading map...</div> : null}
               {!loading && (currentWindow?.clusters.length ?? 0) === 0 ? (
                 <div className="canvas-overlay">
-                  No defense Op clusters (support &gt;= 4) in {activeWindow} s window (n=
+                  No defense Op clusters (support &gt;= 4) in {windowLabel(activeWindow)} window (n=
                   {currentWindow?.n_stretches ?? 0} stretches).
                 </div>
               ) : null}

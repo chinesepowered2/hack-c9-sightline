@@ -11,6 +11,7 @@ import type {
   FingerprintCoverage,
   LayerType,
   Manifest,
+  ManifestDemo,
   ManifestCounts,
   ManifestMapEntry,
   ManifestTeam,
@@ -158,6 +159,11 @@ function validateRoundType(value: unknown, path: string): RoundType {
 
 function validateManifestTeam(value: unknown, path: string): ManifestTeam {
   const rec = expectRecord(value, path);
+  const mapRoundsRec = expectRecord(rec['map_rounds'], `${path}.map_rounds`);
+  const mapRounds: Record<string, number> = {};
+  for (const [k, v] of Object.entries(mapRoundsRec)) {
+    mapRounds[k] = expectNumber(v, `${path}.map_rounds.${k}`);
+  }
   return {
     team_id: expectString(rec['team_id'], `${path}.team_id`),
     name: expectString(rec['name'], `${path}.name`),
@@ -165,6 +171,18 @@ function validateManifestTeam(value: unknown, path: string): ManifestTeam {
     n_matches: expectNumber(rec['n_matches'], `${path}.n_matches`),
     n_rounds: expectNumber(rec['n_rounds'], `${path}.n_rounds`),
     maps: expectStringArray(rec['maps'], `${path}.maps`),
+    map_rounds: mapRounds,
+  };
+}
+
+function validateManifestDemo(value: unknown, path: string): ManifestDemo | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const rec = expectRecord(value, path);
+  return {
+    opponent_team_id: expectString(rec['opponent_team_id'], `${path}.opponent_team_id`),
+    basis: expectString(rec['basis'], `${path}.basis`),
   };
 }
 
@@ -235,6 +253,7 @@ export function validateManifest(raw: unknown): Manifest {
     width_bins: expectNumber(rec['width_bins'], 'manifest.width_bins'),
     density_bins: expectNumber(rec['density_bins'], 'manifest.density_bins'),
     pruned_dimensions: expectStringArray(rec['pruned_dimensions'], 'manifest.pruned_dimensions'),
+    demo: validateManifestDemo(rec['demo'], 'manifest.demo'),
     teams,
     maps,
     validation,
@@ -439,10 +458,10 @@ function expectNullableString(value: unknown, path: string): string | null {
 
 function validateOpWindowName(value: unknown, path: string): OpWindowName {
   const s = expectString(value, path);
-  if (s === '0-20' || s === '20-40' || s === '40+') {
+  if (s === 'freeze' || s === '0-20' || s === '20-40' || s === '40+') {
     return s;
   }
-  throw new SchemaError(path, `expected op window (0-20|20-40|40+), got "${s}"`);
+  throw new SchemaError(path, `expected op window (freeze|0-20|20-40|40+), got "${s}"`);
 }
 
 function validateAggression(value: unknown, path: string): AggressionKind {

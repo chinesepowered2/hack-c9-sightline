@@ -11,7 +11,8 @@ Methodology notes:
   covers [0, 40] s pre-plant. Only clusters with >= 4 casts are retained.
 - Op stretch merging (Conductor addendum 2): consecutive stretches of the same player in the
   same round with gap <= 3 s (next.t_start - prev.t_end <= 3) are merged before time-window
-  bucketing (0-20, 20-40, 40+) and hold-duration averaging. Raw DuckDB rows stay untouched.
+  bucketing (freeze for starts < 0, then 0-20, 20-40, 40+) and hold-duration averaging. Counter
+  cards only use the numeric windows. Raw DuckDB rows stay untouched.
 - Op aggression classification: a merged defense stretch is classified as aggressive_forward
   when net_displacement_cm <= 1500 cm AND its mean position is closer to the attacker freeze
   centroid than to the defender freeze centroid (halves split by the perpendicular bisector
@@ -85,7 +86,7 @@ def first_kills_cte() -> str:
                   AND t_round_seconds <= {FIRST_CONTACT_MAX_S}
             )"""
 
-OpWindowName = Literal["0-20", "20-40", "40+"]
+OpWindowName = Literal["freeze", "0-20", "20-40", "40+"]
 AggressionKind = Literal["aggressive_forward", "passive_deep"]
 
 
@@ -532,6 +533,15 @@ class TeamManifestEntry:
     n_matches: int
     n_rounds: int
     maps: list[str]
+    map_rounds: dict[str, int]
+
+
+@dataclass(frozen=True)
+class DemoChoice:
+    """Deterministic demo opponent pick for the Cloud9 GC story."""
+
+    opponent_team_id: str
+    basis: str
 
 
 @dataclass(frozen=True)
@@ -564,6 +574,7 @@ class BuildArtifacts:
     self_scouts: dict[str, TeamSelfScout]
     raw_op_stretches: int
     merged_op_stretches: int
+    demo: DemoChoice | None
 
 
 @dataclass(frozen=True)
@@ -695,22 +706,49 @@ def normalized_entropy(counts: Sequence[int | float]) -> float | None:
 
 
 def time_bucket_for_cast(t_round_seconds: float | None, phase: str) -> str:
-    """Bucket a cast timestamp into 'freeze' or 10 s buckets from '0-10' to '90-100'."""
+    """Bucket a cast timestamp into 'freeze', 10 s buckets '0-10' to '80-90', or '90+'."""
     if phase == "freeze" or (t_round_seconds is not None and t_round_seconds < 0.0):
         return "freeze"
     if t_round_seconds is None:
         return "0-10"
-    idx = max(0, min(9, int(t_round_seconds // 10.0)))
+    if t_round_seconds >= 90.0:
+        return "90+"
+    idx = max(0, int(t_round_seconds // 10.0))
     return f"{idx * 10}-{(idx + 1) * 10}"
 
 
 def op_time_window(t_start: int) -> OpWindowName:
-    """Assign a merged Op stretch start time to 0-20, 20-40, or 40+."""
+    """Assign a merged Op stretch start to freeze (< 0), 0-20, 20-40, or 40+."""
+    if t_start < 0:
+        return "freeze"
     if t_start < 20:
         return "0-20"
     if t_start < 40:
         return "20-40"
     return "40+"
+
+
+def pick_demo_opponent(
+    series_teams: Sequence[tuple[str, str, str, str]],
+    team_round_counts: dict[str, int],
+    team_id: str = "3429",
+    year: str = "2026",
+) -> str | None:
+    """Most series vs team_id in year; ties by opponent total rounds, then id."""
+    counts: dict[str, set[str]] = defaultdict(set)
+    for sid, yr, t1, t2 in series_teams:
+        if yr != year:
+            continue
+        if t1 == team_id and t2 and t2 != team_id:
+            counts[t2].add(sid)
+        elif t2 == team_id and t1 and t1 != team_id:
+            counts[t1].add(sid)
+    if not counts:
+        return None
+    return min(
+        counts.keys(),
+        key=lambda opp: (-len(counts[opp]), -team_round_counts.get(opp, 0), opp),
+    )
 
 
 def merge_op_stretches(
@@ -1308,7 +1346,7 @@ def build_aggregates(
                 player_names[str(pid_raw)] = str(pname_raw)
 
         def p_name(pid: str) -> str:
-            return player_names.get(pid, pid)
+            return player_names.get(pid, "unknown")
 
         # Validation stats + fitted v0 map for arc re-estimation
         val_rows = conn.execute(
@@ -1373,6 +1411,7 @@ def build_aggregates(
         ).fetchall()
 
         team_names: dict[str, str] = {}
+        series_year_teams: dict[str, tuple[str, str, str]] = {}
         team_seasons: dict[str, set[str]] = defaultdict(set)
         team_map_patches: dict[tuple[str, str], set[str]] = defaultdict(set)
         game_info: dict[tuple[str, str], dict[str, str]] = {}
@@ -1397,6 +1436,7 @@ def build_aggregates(
                 "team1_id": t1_id,
                 "team2_id": t2_id,
             }
+            series_year_teams.setdefault(sid, (year, t1_id, t2_id))
             for tid, tname in ((t1_id, t1_name), (t2_id, t2_name)):
                 if tid:
                     if tname:
@@ -2035,8 +2075,6 @@ def build_aggregates(
                     continue
                 op_r = player_op_rounds.get((p_tid, p_map, p_disp, p_agent, rtype), 0)
                 od_r = player_odin_rounds.get((p_tid, p_map, p_disp, p_agent, rtype), 0)
-                if op_r == 0 and od_r == 0:
-                    continue
                 p_buy_rates.append(
                     PlayerWeaponBuyRate(
                         player=p_disp,
@@ -2075,6 +2113,7 @@ def build_aggregates(
 
             def_stretches = [ms for ms in tm_merged if ms.side == "defender"]
             by_win: dict[OpWindowName, list[MergedOpStretch]] = {
+                "freeze": [],
                 "0-20": [],
                 "20-40": [],
                 "40+": [],
@@ -2083,7 +2122,7 @@ def build_aggregates(
                 by_win[op_time_window(ms.t_start)].append(ms)
 
             windows: list[OpWindowStat] = []
-            for win_name in ("0-20", "20-40", "40+"):
+            for win_name in ("freeze", "0-20", "20-40", "40+"):
                 w_items = by_win[win_name]
                 w_n = len(w_items)
                 w_rounds = len({(s.series_id, s.game_id, s.round_number) for s in w_items})
@@ -2151,22 +2190,23 @@ def build_aggregates(
                         )
 
                 w_callouts = aggregate_window_callouts(w_items, w_aggs, w_rounds, anchors, grid)
-                for co in w_callouts:
-                    op_clusters_for_counter[tid][mname].append(
-                        OpWindowClusterInput(
-                            window=win_name,
-                            callout=co.callout,
-                            aggression=co.aggression,
-                            n_stretches=co.n_stretches,
-                            n_rounds=co.n_rounds,
-                            window_n_stretches=w_n,
-                            window_n_rounds=w_rounds,
-                            share=co.n_rounds / w_rounds if w_rounds > 0 else 0.0,
-                            n_matches=co.n_matches,
-                            top_holder=co.top_holder,
-                            top_agent=co.top_agent,
+                if win_name != "freeze":
+                    for co in w_callouts:
+                        op_clusters_for_counter[tid][mname].append(
+                            OpWindowClusterInput(
+                                window=win_name,
+                                callout=co.callout,
+                                aggression=co.aggression,
+                                n_stretches=co.n_stretches,
+                                n_rounds=co.n_rounds,
+                                window_n_stretches=w_n,
+                                window_n_rounds=w_rounds,
+                                share=co.n_rounds / w_rounds if w_rounds > 0 else 0.0,
+                                n_matches=co.n_matches,
+                                top_holder=co.top_holder,
+                                top_agent=co.top_agent,
+                            )
                         )
-                    )
 
                 w_clusters.sort(key=lambda c: (-c.n_stretches, c.callout))
                 windows.append(
@@ -2446,9 +2486,25 @@ def build_aggregates(
                 n_matches=len(team_total_series.get(tid, set())),
                 n_rounds=len(team_total_rounds.get(tid, set())),
                 maps=sorted(team_maps.get(tid, {}).keys()),
+                map_rounds={
+                    m: len(tm_rounds.get((tid, m), set()))
+                    for m in sorted(team_maps.get(tid, {}).keys())
+                },
             )
             for tid in all_team_ids
         ]
+        demo_opp = pick_demo_opponent(
+            [(sid, yr, t1, t2) for sid, (yr, t1, t2) in sorted(series_year_teams.items())],
+            {tid: len(rs) for tid, rs in team_total_rounds.items()},
+        )
+        demo_choice = (
+            DemoChoice(
+                opponent_team_id=demo_opp,
+                basis="most 2026 matches vs Cloud9 GC (3429), tie-break most total rounds",
+            )
+            if demo_opp is not None
+            else None
+        )
 
         map_manifest = {
             mname: MapManifestEntry(
@@ -2477,6 +2533,7 @@ def build_aggregates(
             self_scouts=self_scouts,
             raw_op_stretches=len(raw_stretches_all),
             merged_op_stretches=len(merged_stretches_all),
+            demo=demo_choice,
         )
 
         out_dir.mkdir(parents=True, exist_ok=True)

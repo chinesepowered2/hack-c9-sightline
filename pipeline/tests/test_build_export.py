@@ -221,7 +221,8 @@ def test_counter_rule_threshold_edges() -> None:
 
 
 def test_op_stretch_merging_window_bucketing_and_aggression() -> None:
-    assert op_time_window(-5) == "0-20"
+    assert op_time_window(-5) == "freeze"
+    assert op_time_window(-1) == "freeze"
     assert op_time_window(0) == "0-20"
     assert op_time_window(19) == "0-20"
     assert op_time_window(20) == "20-40"

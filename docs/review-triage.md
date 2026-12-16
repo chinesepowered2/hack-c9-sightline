@@ -27,17 +27,17 @@ conductor reproduced the claim in code or data, not that the reviewer asserted i
 | Utility answer lookup missed hyphenated ability ids (analysis 9) | Fixed M8: hyphen normalization, tested via card text |
 | Fingerprint low_sample ignored cluster round support (analysis 15) | Fixed M8: cluster or denominator under 8 |
 | Suggested-answer box fell back to site-execute advice on Op and pistol cards (dead 'op_early' kind; found by conductor on the live view) | Fixed M8: parser follows the real templates, rotation moves into the condition, unit-tested |
-| Casts past 100 s clamped into "90-100" bucket, 3,179 rows affected (analysis 7, verified count) | Task 9: bucket renamed "90+", no clamp |
-| Freeze-time Op stretches (5,575, verified count) mixed into 0-20 s window (analysis 8) | Task 9: separate "freeze" window, excluded from counter cards |
-| Players with zero Op/Odin rounds dropped from buy-rate tables (analysis 13) | Task 9: complete 0/N rows |
-| p_name fell back to raw GRID ids, UUID leak risk (analysis 12; current export scans clean) | Task 9: "unknown" fallback |
-| Validation paired damage across later casts with no time bound (analysis 6) | Task 9: cast-window bounded pairing, refit stats |
+| Casts past 100 s clamped into "90-100" bucket, 3,179 rows affected (analysis 7, verified count) | Fixed M9: last bucket "90+", no clamp; web slider matched |
+| Freeze-time Op stretches (5,575, verified count) mixed into 0-20 s window (analysis 8) | Fixed M9: separate "freeze" window end to end, excluded from counter cards; FQR Ascent headline now 65% (17/26 rounds) |
+| Players with zero Op/Odin rounds dropped from buy-rate tables (analysis 13) | Fixed M9: 7,913 honest 0/N rows exported (8,836 total) |
+| p_name fell back to raw GRID ids, UUID leak risk (analysis 12; current export scans clean) | Fixed M9: "unknown" fallback, never a raw id |
+| Validation paired damage across later casts with no time bound (analysis 6) | Fixed M9: per player-round cast batches, 15 s cap, each damage event used once; all 193 series revalidated, fitted speeds and methodology table refit on the smaller honest counts |
 | Data policy said "cells hold counts only" while density ships log-normalized rasters; grid sizes quoted 64/128 as mandatory (analysis 11, 2 wording) | Fixed M7: policy wording matches exactly what ships (48/96 bins, weights, gzip), test not weakened |
-| Demo opponent and per-team map play counts not exported (web-data 12, 13) | Task 9: manifest.demo + per-team map_rounds, computed not guessed |
-| Counter card kind 'op_early' never matches pipeline kinds (web-data 1) | Task 10 |
+| Demo opponent and per-team map play counts not exported (web-data 12, 13) | Fixed M9: manifest.demo = FlyQuest Red (52324) with basis string, per-team map_rounds (FQR: haven 271, lotus 182); defaults wire up in M10 |
+| Counter card kind 'op_early' never matches pipeline kinds (web-data 1) | Fixed M8: parser follows the real templates, dead kind removed |
 | Web counter filter ignored min_rounds and low_sample (web-data 8) | Task 10 |
-| Op headline gated on stretches, not rounds (web-data 9) | Task 10 |
-| OpProfiler badge showed stretches over a rounds denominator (web-ui 1) | Task 10 |
+| Op headline gated on stretches, not rounds (web-data 9) | Fixed M8: window and callout round gates in formatOpHeadline |
+| OpProfiler badge showed stretches over a rounds denominator (web-ui 1) | Fixed M8: cluster labels and canvas bubbles quote rounds over rounds |
 | Stale bundles/plans rendered under new team/map headings; Report printed zeros while loading (web-ui 2-7) | Task 10: clear on load, gate print, honest loading states |
 | Per-player Op rows and Report windows/cards missing Low sample badges (web-ui 8, 10) | Task 10 |
 | SelfScout badge rendered n = X/X; entropy null announced as 0 (web-ui 9, 16) | Task 10 |

@@ -2,6 +2,33 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 9: freeze window, honest late bucket, strict validation, demo facts (conductor)
+
+- Round-time casts past 100 s land in an open "90+" bucket instead of being clamped into 90-100;
+  the web time slider gained the matching bucket. Freeze-time Op stretches (t_start < 0) get their
+  own "freeze" window tab (first in the Op Profiler) and are excluded from counter-card inputs:
+  FQR Ascent 0-20 s now holds 54 stretches over 26 rounds (headline 65%, 17/26 at Defender spawn)
+  rather than borrowing 38 pre-round stretches.
+- Validation pairing rewritten to the honest rule: per (player, round) casts sorted by time, damage
+  must land after the cast, within 15 s AND before the next cast of the same ability; each damage
+  event pairs to at most one cast. Revalidated ALL 193 series (validate --all, only
+  validation_stats rewritten, no schema or replay change). Counts shrink honestly: shock-bolt
+  1885 -> 1394, trapwire 194 -> 4, turret 102 -> 21 (traps trigger long after placement). Fitted
+  speeds refit on the new pairs (shock-bolt 2600, snake-bite 3600, guided-salvo 3500), methodology
+  table refreshed, exports rebuilt with them.
+- Buy/possession tables now include every player-round-type cell: 7,913 zero Op/Odin rows added
+  (8,836 total), so "0% (0/35 rounds)" is visible evidence instead of a silent omission.
+  Missing player names fall back to "unknown", never a raw GRID id.
+- Manifest gains computed demo facts: manifest.demo picks the GC demo opponent from data
+  (52324 FlyQuest Red: most 2026 series vs 3429, tie-break most total rounds; pure pick_demo_opponent,
+  unit-tested) and every team ships map_rounds (FQR: haven 271, lotus 182, split 177, ascent 159).
+  M10 will wire these into view defaults; validators reject malformed demo/map_rounds shapes.
+- Verified: ruff + mypy clean, pytest 54/54 (4 new: bucket edges, freeze window, demo pick
+  tie-breaks, synthetic DuckDB pairing incl. second-cast attribution and the 15 s cap), tsc clean,
+  vitest 33/33, Playwright pass, policy PASS on the regenerated export (259 cards: freeze no longer
+  inflates early windows; manifest 42.4 KB), browser check of the freeze tab (n=38 stretches,
+  18 rounds) and the complete 0/N buy table.
+
 ## 2026-12-16 Milestone 8: scoring correctness, rounds-based support, honest entropy (conductor)
 
 - Op counter support now counts DISTINCT ROUNDS, never stretches: re-peeking five times in one round
