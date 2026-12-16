@@ -107,7 +107,7 @@ def _slug(value: str) -> str:
 
 
 def _utility_answer(ability: str) -> str:
-    key = ability.strip().lower().replace(" ", "_")
+    key = ability.strip().lower().replace(" ", "_").replace("-", "_")
     return UTILITY_ANSWERS.get(key, DEFAULT_UTILITY_ANSWER)
 
 
@@ -139,15 +139,22 @@ def generate_counter_cards(
         for idx, cl in enumerate(clusters):
             if not _meets_threshold(cl.share, cl.window_n_rounds):
                 continue
+            if cl.n_rounds < COUNTER_MIN_ROUNDS:
+                continue
             pct = round(cl.share * 100.0)
             rotate_clause = ""
             nxt_win = next_window_map.get(cl.window)
             if nxt_win is not None and nxt_win in best_by_window:
                 nxt = best_by_window[nxt_win]
-                if nxt.callout != cl.callout and nxt.share >= 0.40:
+                if (
+                    nxt.callout != cl.callout
+                    and _meets_threshold(nxt.share, nxt.window_n_rounds)
+                    and nxt.n_rounds >= COUNTER_MIN_ROUNDS
+                ):
                     nxt_pct = round(nxt.share * 100.0)
                     rotate_clause = (
-                        f"; then shifts to {nxt.callout} ({nxt_pct}% in {nxt_win} s)"
+                        f"; then shifts to {nxt.callout} "
+                        f"({nxt_pct}% of {nxt.window_n_rounds} rounds in {nxt_win} s)"
                     )
             agg_label = (
                 "aggressive forward" if cl.aggression == "aggressive_forward" else "passive deep"
@@ -156,10 +163,10 @@ def generate_counter_cards(
                 f"{cl.top_holder} on {cl.top_agent}" if cl.top_agent else cl.top_holder
             )
             text = (
-                f"Their Op ({holder_desc}) is {pct}% at {cl.callout} in {cl.window} s "
-                f"({agg_label}, {cl.n_stretches}/{cl.window_n_stretches} stretches across "
-                f"{cl.window_n_rounds} defense rounds): smoke {cl.callout} or wait out the timing"
-                f"{rotate_clause}."
+                f"Their Op ({holder_desc}) holds {cl.callout} in {pct}% of {cl.window} s rounds "
+                f"({cl.n_rounds}/{cl.window_n_rounds} rounds, "
+                f"{cl.n_stretches}/{cl.window_n_stretches} stretches, {agg_label}): "
+                f"smoke {cl.callout} or wait out the timing{rotate_clause}."
             )
             cards.append(
                 CounterCard(
@@ -170,12 +177,12 @@ def generate_counter_cards(
                     title=f"Deny {cl.callout} Op in {cl.window} s ({pct}%)",
                     text=text,
                     support=round(cl.share, 3),
-                    numerator=cl.n_stretches,
-                    denominator=cl.window_n_stretches,
+                    numerator=cl.n_rounds,
+                    denominator=cl.window_n_rounds,
                     n_matches=cl.n_matches,
                     patches=patches,
                     callout=cl.callout,
-                    low_sample=cl.window_n_rounds < MIN_SAMPLE_DEFAULT,
+                    low_sample=cl.n_rounds < MIN_SAMPLE_DEFAULT,
                 )
             )
 
@@ -183,6 +190,8 @@ def generate_counter_cards(
         patches = list(map_patches.get(map_name, []))
         for idx, fp in enumerate(fingerprints_by_map[map_name]):
             if not _meets_threshold(fp.share, fp.denom_rounds):
+                continue
+            if fp.n_rounds < COUNTER_MIN_ROUNDS:
                 continue
             pct = round(fp.share * 100.0)
             answer = _utility_answer(fp.ability)

@@ -115,6 +115,18 @@ def test_counter_rule_threshold_edges() -> None:
                 share=6 / 9,
                 n_matches=2,
             ),
+            SetupFingerprintInput(
+                map_name="haven",
+                side="defender",
+                player="p4",
+                agent="viper",
+                ability="razorvine",
+                callout="C site",
+                n_rounds=12,
+                denom_rounds=18,
+                share=12 / 18,
+                n_matches=6,
+            ),
         ]
     }
     op_clusters = {
@@ -144,6 +156,19 @@ def test_counter_rule_threshold_edges() -> None:
                 n_matches=3,
                 top_holder="sniper",
                 top_agent="jett",
+            ),
+            OpWindowClusterInput(
+                window="0-20",
+                callout="C site",
+                aggression="passive_deep",
+                n_stretches=14,
+                n_rounds=12,
+                window_n_stretches=20,
+                window_n_rounds=18,
+                share=12 / 18,
+                n_matches=6,
+                top_holder="sniper",
+                top_agent="chamber",
             ),
         ]
     }
@@ -183,9 +208,16 @@ def test_counter_rule_threshold_edges() -> None:
     kinds = sorted(c.kind for c in cards)
     assert kinds == ["op_setup_window", "pistol_pattern", "trap_setup"]
     trap_card = next(c for c in cards if c.kind == "trap_setup")
-    assert trap_card.callout == "B site"
-    assert trap_card.numerator == 6
-    assert trap_card.denominator == 10
+    assert trap_card.callout == "C site"
+    assert trap_card.numerator == 12
+    assert trap_card.denominator == 18
+    assert "B site" not in {c.callout for c in cards if c.kind == "trap_setup"}
+    op_card = next(c for c in cards if c.kind == "op_setup_window")
+    assert op_card.callout == "C site"
+    assert op_card.numerator == 12
+    assert op_card.denominator == 18
+    assert "12/18 rounds" in op_card.text
+    assert "A site" not in {c.callout for c in cards if c.kind == "op_setup_window"}
 
 
 def test_op_stretch_merging_window_bucketing_and_aggression() -> None:

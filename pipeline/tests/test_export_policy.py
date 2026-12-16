@@ -222,10 +222,14 @@ def assert_export_dir_complies_with_policy(export_dir: Path) -> None:
         if kind == "team_op":
             xs, ys = _lattice_sets(data["bounds"], int(data["width_bins"]))
             for win in data["windows"]:
-                for cl in win["clusters"]:
+                for cl in [*win["clusters"], *win["callouts"]]:
                     assert int(cl["n_stretches"]) >= 4, f"Op cluster support < 4 in {rel}"
                     assert float(cl["cx"]) in xs, f"op cx={cl['cx']} off lattice in {rel}"
                     assert float(cl["cy"]) in ys, f"op cy={cl['cy']} off lattice in {rel}"
+                for co in win["callouts"]:
+                    assert int(co["n_rounds"]) <= int(win["n_rounds"]), (
+                        f"Callout rounds exceed window rounds in {rel}"
+                    )
 
 
 def test_export_policy_on_synthetic_db(tmp_path: Path) -> None:

@@ -16,9 +16,11 @@ Methodology notes:
   when net_displacement_cm <= 1500 cm AND its mean position is closer to the attacker freeze
   centroid than to the defender freeze centroid (halves split by the perpendicular bisector
   between the two freeze-tick centroids); otherwise passive_deep.
-- Self-scout predictability: normalized Shannon entropy H_norm = H / log(max(2, k)) over
-  setup-cluster round counts per (team, map, side), where k is the number of clusters with
-  support >= 4. H_norm in [0, 1]: 0 = single setup always, 1 = uniform across k setups.
+- Self-scout predictability: per (player, agent, ability) group with at least one early-setup
+  cluster, normalized Shannon entropy H / log(max(2, k)) over that group's cluster round counts
+  plus one residual count of early-cast rounds not covered by any cluster. The team map-side
+  score is the mean of group entropies weighted by each group's early-cast round count.
+  0 = every group repeats one setup, 1 = uniform variety; None when no clusters exist.
 - Map callouts: A/B site centers from deterministic k-means (k=2) over bomb_plant_x/y when
   available, falling back to weighted k-means (k=2) over post-plant move_ticks bins (or
   post-plant kills). Deterministic A/B rule: higher (x + y) is labeled "A site", lower is
@@ -65,6 +67,23 @@ OP_AGGRESSIVE_MAX_NET_DISP_CM = 1500.0
 DEFENSE_EARLY_MIN_T_S = -35.0
 DEFENSE_EARLY_MAX_T_S = 30.0
 ATTACK_EARLY_MAX_T_S = 40.0
+FIRST_CONTACT_MAX_S = 5.0
+
+
+def first_kills_cte() -> str:
+    """Kills within the opening-contact window that count as first duels."""
+    return f"""first_kills AS (
+                SELECT
+                    series_id, game_id, round_number, killer_team_id,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY series_id, game_id, round_number
+                        ORDER BY COALESCE(t_round_seconds, 1e9), COALESCE(occurred_at, '')
+                    ) AS rn
+                FROM kills
+                WHERE round_number IS NOT NULL
+                  AND t_round_seconds IS NOT NULL
+                  AND t_round_seconds <= {FIRST_CONTACT_MAX_S}
+            )"""
 
 OpWindowName = Literal["0-20", "20-40", "40+"]
 AggressionKind = Literal["aggressive_forward", "passive_deep"]
@@ -377,6 +396,7 @@ class OpWindowStat:
     passive_count: int
     low_sample: bool
     clusters: list[OpWindowCluster]
+    callouts: list[OpWindowCluster]
 
 
 @dataclass(frozen=True)
@@ -419,6 +439,7 @@ class PistolSideStat:
     first_duel_wins: int
     first_duel_total: int
     first_duel_win_rate: float
+    first_duel_low_sample: bool
     low_sample: bool
 
 
@@ -845,6 +866,61 @@ def assign_callout(
     if row == 1 and col == 1:
         return "center"
     return f"{row_names[row]}-{col_names[col]}"
+
+
+def aggregate_window_callouts(
+    items: Sequence[MergedOpStretch],
+    aggs: Sequence[AggressionKind],
+    w_rounds: int,
+    anchors: Sequence[CalloutAnchor],
+    grid: GridSpec,
+) -> list[OpWindowCluster]:
+    """Roll merged window stretches up to callouts with rounds-based support."""
+    buckets: dict[str, list[int]] = defaultdict(list)
+    for i, s in enumerate(items):
+        cx, cy = grid.snap(s.mean_x, s.mean_y)
+        buckets[assign_callout(cx, cy, anchors, grid)].append(i)
+
+    out: list[OpWindowCluster] = []
+    for callout in sorted(buckets.keys()):
+        idxs = buckets[callout]
+        co_items = [items[i] for i in idxs]
+        co_aggs = [aggs[i] for i in idxs]
+        n_r = len({(s.series_id, s.game_id, s.round_number) for s in co_items})
+        share = n_r / w_rounds if w_rounds > 0 else 0.0
+        cx, cy = grid.snap(
+            float(np.mean([s.mean_x for s in co_items])),
+            float(np.mean([s.mean_y for s in co_items])),
+        )
+        co_agg: AggressionKind = (
+            "aggressive_forward"
+            if sum(1 for a in co_aggs if a == "aggressive_forward") > len(co_aggs) / 2.0
+            else "passive_deep"
+        )
+        h_counts: dict[tuple[str, str], int] = defaultdict(int)
+        for s in co_items:
+            h_counts[(s.player_name, s.agent)] += 1
+        top_h, top_a = max(h_counts.items(), key=lambda kv: (kv[1], kv[0]))[0]
+        out.append(
+            OpWindowCluster(
+                cx=cx,
+                cy=cy,
+                callout=callout,
+                n_stretches=len(co_items),
+                n_rounds=n_r,
+                n_matches=len({s.series_id for s in co_items}),
+                share=round(share, 3),
+                mean_hold_s=round(sum(s.hold_seconds for s in co_items) / len(co_items), 2),
+                op_kills=sum(s.n_op_kills for s in co_items),
+                died_holding=sum(1 for s in co_items if s.died_holding),
+                aggression=co_agg,
+                top_holder=top_h,
+                top_agent=top_a,
+                low_sample=n_r < MIN_SAMPLE_DEFAULT,
+            )
+        )
+    out.sort(key=lambda c: (-c.share, -c.n_rounds, c.callout))
+    return out
 
 
 def _table_columns(conn: duckdb.DuckDBPyConnection, table_name: str) -> set[str]:
@@ -1623,6 +1699,11 @@ def build_aggregates(
         for (tid, mname, side, pid, agent, ability), pts in early_casts.items():
             early_by_tm[(tid, mname)].append((side, pid, agent, ability, pts))
 
+        SsGroupKey = tuple[str, str, str, str, str, str]
+        ss_group_stats: dict[
+            SsGroupKey, tuple[int, list[int], set[tuple[str, str, int]]]
+        ] = {}
+
         for tid, mname in all_tm_keys:
             grid = map_grids.get(mname)
             if grid is None:
@@ -1700,6 +1781,12 @@ def build_aggregates(
             for side, pid, agent, ability, pts in sorted(early_by_tm.get(tm_key, [])):
                 total_casts = len(pts)
                 player_disp = p_name(pid)
+                early_rkeys = {(p[2], p[3], p[4]) for p in pts}
+                ss_group_stats[(tid, mname, side, player_disp, agent, ability)] = (
+                    len(early_rkeys),
+                    [],
+                    set(),
+                )
                 denom_r = player_side_rounds.get(
                     (tid, mname, side, pid),
                     tm_by_side.get(tm_key, {}).get(side, 0),
@@ -1727,6 +1814,9 @@ def build_aggregates(
                     eff_denom = max(denom_r, n_r)
                     share = min(1.0, n_r / eff_denom) if eff_denom > 0 else 0.0
                     callout = assign_callout(cx, cy, anchors, grid)
+                    ss_entry = ss_group_stats[(tid, mname, side, player_disp, agent, ability)]
+                    ss_entry[1].append(n_r)
+                    ss_entry[2].update(r_set)
                     fp = SetupFingerprint(
                         side=side,
                         player=player_disp,
@@ -1741,7 +1831,9 @@ def build_aggregates(
                         n_matches=len(s_set),
                         share=round(share, 3),
                         callout=callout,
-                        low_sample=eff_denom < MIN_SAMPLE_DEFAULT,
+                        low_sample=(
+                            n_r < MIN_SAMPLE_DEFAULT or denom_r < MIN_SAMPLE_DEFAULT
+                        ),
                     )
                     fps.append(fp)
                     fingerprints_for_counter[tid][mname].append(
@@ -2026,7 +2118,7 @@ def build_aggregates(
                             {(s.series_id, s.game_id, s.round_number) for s in cl_items}
                         )
                         cl_matches = len({s.series_id for s in cl_items})
-                        share = len(cl_items) / w_n
+                        share = cl_rounds / w_rounds if w_rounds > 0 else 0.0
                         cl_agg: AggressionKind = (
                             "aggressive_forward"
                             if sum(1 for a in cl_aggs if a == "aggressive_forward")
@@ -2054,24 +2146,27 @@ def build_aggregates(
                                 aggression=cl_agg,
                                 top_holder=top_h,
                                 top_agent=top_a,
-                                low_sample=w_rounds < MIN_SAMPLE_DEFAULT,
+                                low_sample=cl_rounds < MIN_SAMPLE_DEFAULT,
                             )
                         )
-                        op_clusters_for_counter[tid][mname].append(
-                            OpWindowClusterInput(
-                                window=win_name,
-                                callout=callout,
-                                aggression=cl_agg,
-                                n_stretches=len(cl_items),
-                                n_rounds=cl_rounds,
-                                window_n_stretches=w_n,
-                                window_n_rounds=w_rounds,
-                                share=share,
-                                n_matches=cl_matches,
-                                top_holder=top_h,
-                                top_agent=top_a,
-                            )
+
+                w_callouts = aggregate_window_callouts(w_items, w_aggs, w_rounds, anchors, grid)
+                for co in w_callouts:
+                    op_clusters_for_counter[tid][mname].append(
+                        OpWindowClusterInput(
+                            window=win_name,
+                            callout=co.callout,
+                            aggression=co.aggression,
+                            n_stretches=co.n_stretches,
+                            n_rounds=co.n_rounds,
+                            window_n_stretches=w_n,
+                            window_n_rounds=w_rounds,
+                            share=co.n_rounds / w_rounds if w_rounds > 0 else 0.0,
+                            n_matches=co.n_matches,
+                            top_holder=co.top_holder,
+                            top_agent=co.top_agent,
                         )
+                    )
 
                 w_clusters.sort(key=lambda c: (-c.n_stretches, c.callout))
                 windows.append(
@@ -2087,6 +2182,7 @@ def build_aggregates(
                         passive_count=pas_cnt,
                         low_sample=w_rounds < MIN_SAMPLE_DEFAULT,
                         clusters=w_clusters,
+                        callouts=w_callouts,
                     )
                 )
 
@@ -2108,23 +2204,14 @@ def build_aggregates(
 
         # B6. Pistol tendencies per (team_id, map)
         pistol_rows = conn.execute(
-            """
+            f"""
             WITH gm AS (
                 SELECT series_id, game_id,
                        MAX(LOWER(COALESCE(NULLIF(map_name, ''), map))) AS mname
                 FROM games_meta
                 GROUP BY 1, 2
             ),
-            first_kills AS (
-                SELECT
-                    series_id, game_id, round_number, killer_team_id,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY series_id, game_id, round_number
-                        ORDER BY COALESCE(t_round_seconds, 1e9), COALESCE(occurred_at, '')
-                    ) AS rn
-                FROM kills
-                WHERE round_number IS NOT NULL
-            )
+            {first_kills_cte()}
             SELECT
                 e.team_id, gm.mname, e.side,
                 e.series_id, e.game_id, e.round_number,
@@ -2235,6 +2322,7 @@ def build_aggregates(
                             first_duel_wins=fd_w,
                             first_duel_total=fd_t,
                             first_duel_win_rate=round(fd_wr, 3),
+                            first_duel_low_sample=fd_t < MIN_SAMPLE_DEFAULT,
                             low_sample=sr < MIN_SAMPLE_DEFAULT,
                         )
                     )
@@ -2301,7 +2389,20 @@ def build_aggregates(
                     s_fps = [fp for fp in tmu.fingerprints if fp.side == side]
                     s_rounds = tmu.margins.by_side.get(side, 0)
                     s_matches = tmu.margins.total_matches
-                    ent = normalized_entropy([fp.n_rounds for fp in s_fps])
+                    ent_weighted = 0.0
+                    ent_weight = 0
+                    for gk, (early_n, cl_counts, covered) in sorted(ss_group_stats.items()):
+                        if gk[0] != tid or gk[1] != mname or gk[2] != side or not cl_counts:
+                            continue
+                        residual = max(0, early_n - len(covered))
+                        counts: list[int] = [*cl_counts]
+                        if residual > 0:
+                            counts.append(residual)
+                        g_ent = normalized_entropy(counts)
+                        if g_ent is not None and early_n > 0:
+                            ent_weighted += g_ent * early_n
+                            ent_weight += early_n
+                    ent = ent_weighted / ent_weight if ent_weight > 0 else None
                     top_habits = [
                         ReadableHabit(
                             player=fp.player,

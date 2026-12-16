@@ -381,6 +381,23 @@ export function OpProfiler({
               </div>
             ) : null}
 
+            {currentWindow !== undefined && currentWindow.callouts.length > 0 ? (
+              <ul className="op-callout-list" aria-label="Operator holding share by callout">
+                {currentWindow.callouts.map((co) => (
+                  <li key={co.callout} className="op-callout-row">
+                    <strong>{co.callout}</strong>
+                    <span>
+                      {formatPct(co.share)} (n={co.n_rounds}/{currentWindow.n_rounds} rounds,{' '}
+                      {co.n_stretches} stretches)
+                    </span>
+                    {co.n_rounds < filters.minSample || co.low_sample ? (
+                      <span className="badge-low-sample">Low sample</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
             <div className="op-canvas-wrap" ref={wrapRef}>
               <canvas
                 ref={canvasRef}
@@ -416,7 +433,7 @@ export function OpProfiler({
               <div className="op-cluster-list">
                 {currentWindow.clusters.map((cluster, idx) => {
                   const isSelected = selectedClusterIdx === idx;
-                  const isLow = cluster.n_stretches < filters.minSample || cluster.low_sample;
+                  const isLow = cluster.n_rounds < filters.minSample || cluster.low_sample;
                   return (
                     <button
                       key={`${cluster.callout}-${cluster.cx}-${cluster.cy}`}
@@ -428,7 +445,8 @@ export function OpProfiler({
                       <div className="op-cluster-top">
                         <strong>{cluster.callout}</strong>
                         <span className="badge-support">
-                          {formatPct(cluster.share)} (n={cluster.n_stretches} stretches, {cluster.n_rounds} rounds)
+                          {formatPct(cluster.share)} of window rounds (n={cluster.n_rounds}/
+                          {currentWindow.n_rounds} rounds, {cluster.n_stretches} stretches)
                         </span>
                       </div>
                       <div className="op-cluster-meta">

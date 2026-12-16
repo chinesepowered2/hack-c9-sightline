@@ -8,13 +8,13 @@ import type {
 
 export const COUNTER_SUPPORT_FLOOR = 0.6;
 export const OP_HEADLINE_MIN_SUPPORT = 0.6;
-export const OP_HEADLINE_MIN_STRETCHES = 10;
+export const OP_HEADLINE_MIN_ROUNDS = 10;
 
-export function pickTopWindowCluster(windowStat: OpWindowStat | undefined): OpWindowCluster | null {
-  if (windowStat === undefined || windowStat.clusters.length === 0) {
+export function pickTopWindowCallout(windowStat: OpWindowStat | undefined): OpWindowCluster | null {
+  if (windowStat === undefined || windowStat.callouts.length === 0) {
     return null;
   }
-  const sorted = [...windowStat.clusters].sort((a, b) => {
+  const sorted = [...windowStat.callouts].sort((a, b) => {
     if (b.share !== a.share) return b.share - a.share;
     if (b.n_stretches !== a.n_stretches) return b.n_stretches - a.n_stretches;
     return a.callout.localeCompare(b.callout);
@@ -23,13 +23,18 @@ export function pickTopWindowCluster(windowStat: OpWindowStat | undefined): OpWi
 }
 
 export function formatOpHeadline(teamName: string, earlyWindow: OpWindowStat | undefined): string {
-  const n = earlyWindow?.n_stretches ?? 0;
-  const top = pickTopWindowCluster(earlyWindow);
-  if (top !== null && top.share >= OP_HEADLINE_MIN_SUPPORT && n >= OP_HEADLINE_MIN_STRETCHES) {
+  const n = earlyWindow?.n_rounds ?? 0;
+  const top = pickTopWindowCallout(earlyWindow);
+  if (
+    top !== null &&
+    top.share >= OP_HEADLINE_MIN_SUPPORT &&
+    n >= OP_HEADLINE_MIN_ROUNDS &&
+    top.n_rounds >= OP_HEADLINE_MIN_ROUNDS
+  ) {
     const pct = Math.round(top.share * 100);
-    return `${teamName}'s Operator is at ${top.callout} in ${pct}% of defensive stretches in the first 20 s (n=${n})`;
+    return `${teamName}'s Operator is at ${top.callout} in ${pct}% of defensive rounds in the first 20 s (n=${n} rounds)`;
   }
-  return `no dominant early window tendency (n=${n})`;
+  return `no dominant early window tendency (n=${n} rounds)`;
 }
 
 export type EntropyBand = 'readable' | 'mixed' | 'varied' | 'insufficient';
@@ -45,7 +50,7 @@ export function classifyEntropy(entropyNorm: number | null): EntropyClassificati
     return {
       band: 'insufficient',
       label: 'insufficient data',
-      summary: 'Fewer than two recurring setup clusters observed on this map and side.',
+      summary: 'No recurring early-setup clusters observed on this map and side.',
     };
   }
   if (entropyNorm < 0.35) {
@@ -171,6 +176,29 @@ export interface ParsedCounterSuggestion {
 }
 
 export function parseCounterCardDetails(card: CounterCard): ParsedCounterSuggestion {
+  const adviceIdx = card.text.indexOf('): ');
+  if (card.kind === 'op_setup_window' && adviceIdx >= 0) {
+    let conditionText = card.text.slice(0, adviceIdx + 1);
+    let suggestedAnswer = card.text.slice(adviceIdx + 3).trim();
+    const rotIdx = suggestedAnswer.indexOf('; then shifts');
+    if (rotIdx >= 0) {
+      conditionText = `${conditionText} ${suggestedAnswer.slice(rotIdx + 2)}`;
+      suggestedAnswer = suggestedAnswer.slice(0, rotIdx).trim();
+    }
+    return {
+      conditionText,
+      suggestedAnswer:
+        suggestedAnswer.length > 0
+          ? suggestedAnswer
+          : `Smoke ${card.callout ?? 'the angle'} or wait out the timing.`,
+    };
+  }
+  if (adviceIdx >= 0) {
+    const suggestedAnswer = card.text.slice(adviceIdx + 3).trim();
+    if (suggestedAnswer.length > 0) {
+      return { conditionText: card.text.slice(0, adviceIdx + 1), suggestedAnswer };
+    }
+  }
   const splitIdx = card.text.indexOf(';');
   if (splitIdx >= 0) {
     const conditionText = card.text.slice(0, splitIdx).trim();
@@ -183,8 +211,8 @@ export function parseCounterCardDetails(card: CounterCard): ParsedCounterSuggest
   return {
     conditionText: card.text,
     suggestedAnswer:
-      card.kind === 'op_early'
-        ? 'Smoke or flash the angle during 0 to 20 s, or delay contact until after 20 s.'
+      card.kind === 'op_setup_window'
+        ? `Smoke ${card.callout ?? 'the angle'} or wait out the timing.`
         : 'Pre-clear with utility before committing to the site execute.',
   };
 }

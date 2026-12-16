@@ -25,7 +25,7 @@ export interface SelfScoutProps {
 }
 
 const ENTROPY_FORMULA_TOOLTIP =
-  'Normalized Shannon entropy: H_norm = -sum(p_i * log2(p_i)) / log2(k) over k recurring setup clusters. 0 = completely predictable, 1 = uniform variety. Readable < 0.35, mixed < 0.70, varied >= 0.70.';
+  'Support-weighted normalized Shannon entropy per player-agent-ability group over its setup-cluster round counts plus a residual of uncovered early rounds. 0 = every group repeats one setup, 1 = uniform variety. Readable < 0.35, mixed < 0.70, varied >= 0.70.';
 
 function capitalize(value: string): string {
   return value.length > 0 ? value[0]!.toUpperCase() + value.slice(1) : value;

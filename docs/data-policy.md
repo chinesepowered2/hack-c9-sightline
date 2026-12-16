@@ -26,7 +26,8 @@ Only precomputed aggregates, one JSON file per documented schema. Files ship gzi
    per-player and per-agent breakdowns keyed by display name or short numeric team/player IDs.
 4. **Setup fingerprints**: cluster centers (one x/y per cluster), spread, support counts, and a short label.
 5. **Op stats**: buy/possession rates per round type, hand-off counts (buyer to pickup to drop), setup bins,
-   aggression classification counts and first-contact outcome counts.
+   micro-cluster and callout-rollup centers (each with support >= 4 stretches), aggression classification
+   counts and first-contact outcome counts.
 6. **Report and counter-plan lines**: rule-produced sentences with their evidence counts.
 7. **Self-scout**: predictability (entropy) values per map and side with support.
 

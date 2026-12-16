@@ -2,6 +2,38 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 8: scoring correctness, rounds-based support, honest entropy (conductor)
+
+- Op counter support now counts DISTINCT ROUNDS, never stretches: re-peeking five times in one round
+  is one round of evidence. Cards, headline and low-sample badges gate on cluster/callout rounds
+  >= 10 and window rounds >= 10 at >= 60%; rotation clauses must independently pass the same gates
+  and quote their denominator.
+- The honest gate initially produced ZERO op cards league-wide: 350 cm DBSCAN micro-clusters split
+  corridors, and stretch-based shares had been pure re-peek inflation (top micro share on >= 10
+  rounds: 61.5%, 8 rounds). Conductor decision: counter cards and the Op headline aggregate merged
+  stretches to CALLOUT level (nearest derived anchor, same labels as the map), still rounds-based
+  with identical gates. That yields 35 real op cards across 15 teams, e.g. Sentinels Lotus
+  "Zellsis holds B site in 92% of 0-20 s rounds (11/12 rounds, 24/35 stretches)". Micro-clusters stay
+  on the setup map as visual detail with rounds-based shares; both rollups export only with
+  support >= 4 stretches (policy test extended to callout centers and round bounds).
+- First contact is now the first kill at round time <= 5 s (kills without timestamps or later kills
+  excluded); extracted FIRST_CONTACT_MAX_S + first_kills_cte() and unit-tested the cutoff on a
+  synthetic DuckDB. Pistol first-duel rates get their own low-sample badge field
+  (first_duel_low_sample) end to end: dataclass, export, TS type, validator, report badge.
+- Self-scout predictability rewritten: per (player, agent, ability) entropy over that group's cluster
+  round counts plus a residual for uncovered early rounds, support-weighted mean per map-side.
+  Old pooled-cluster entropy scored every team ~0.97; new scores span 0.60-0.995 (C9 Bind defense
+  0.649, GC Lotus defense 0.776), null only when no clusters exist. Tooltip and methodology updated
+  with the formula and a worked example.
+- Utility answers normalize hyphens ("cyber-cage" resolves like "cyber_cage"); trap cards also
+  require >= 10 supporting rounds. Web: rounds-based headline (n=N rounds), op cluster labels quote
+  n/window rounds, canvas bubbles count rounds, and parseCounterCardDetails learned the real card
+  templates (the dead 'op_early' fallback had shown site-execute advice on Op and pistol cards).
+- Verified: ruff + mypy clean, pytest 50/50 (8 new scoring tests incl. callout union, bursty-stretch
+  rejection, rotation gate, 5 s cutoff, hyphen answers), tsc clean, vitest 31/31, Playwright pass,
+  policy PASS on the regenerated export (269 cards: 35 op, 227 trap, 7 pistol; teams_op 228.7 KB),
+  browser screenshots of Op Profiler (FQR Ascent headline 70%, 19/27 rounds) and Counter (Sentinels).
+
 ## 2026-12-16 Milestone 7: review triage, gating fix, honest evidence, gzip export (conductor)
 
 - Consolidated Junie review (Nexus) over milestones 1-6 produced ~60 findings from four specialist

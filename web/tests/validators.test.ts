@@ -4,8 +4,36 @@ import {
   validateManifest,
   validateMapDensity,
   validateTeamMapBundle,
+  validateTeamPistolProfile,
 } from '../src/data/validators';
 import { SYNTHETIC_MANIFEST, SYNTHETIC_TEAM_MAP } from './fixtures/synthetic';
+
+const SYNTHETIC_PISTOL_SIDE = {
+  side: 'defender',
+  n_rounds: 12,
+  wins: 7,
+  win_rate: 0.583,
+  first_duel_wins: 4,
+  first_duel_total: 6,
+  first_duel_win_rate: 0.667,
+  first_duel_low_sample: true,
+  low_sample: false,
+};
+
+const SYNTHETIC_PISTOL = {
+  team_id: '52324',
+  team_name: 'FlyQuest Red',
+  maps: {
+    lotus: {
+      map_name: 'lotus',
+      total_pistol_rounds: 12,
+      n_matches: 3,
+      low_sample: false,
+      by_side: [SYNTHETIC_PISTOL_SIDE],
+      top_weapons: [{ weapon: 'ghost', kills: 9, total_kills: 20, share: 0.45 }],
+    },
+  },
+};
 
 describe('runtime schema validators', () => {
   it('accepts valid synthetic manifest and team-map bundle', () => {
@@ -53,5 +81,21 @@ describe('runtime schema validators', () => {
         groups: [{ ...SYNTHETIC_TEAM_MAP.groups[0], layer: 'unknown' }],
       }),
     ).toThrowError(/expected 'cast' or 'landing'/);
+  });
+
+  it('requires the first-duel low-sample badge field on pistol sides', () => {
+    const profile = validateTeamPistolProfile(SYNTHETIC_PISTOL);
+    expect(profile.maps['lotus']?.by_side[0]?.first_duel_low_sample).toBe(true);
+
+    const { first_duel_low_sample: omitted, ...sideWithoutBadge } = SYNTHETIC_PISTOL_SIDE;
+    expect(omitted).toBe(true);
+    expect(() =>
+      validateTeamPistolProfile({
+        ...SYNTHETIC_PISTOL,
+        maps: {
+          lotus: { ...SYNTHETIC_PISTOL.maps.lotus, by_side: [sideWithoutBadge] },
+        },
+      }),
+    ).toThrowError(/first_duel_low_sample/);
   });
 });

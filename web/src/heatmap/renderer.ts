@@ -347,7 +347,7 @@ export function renderOpSetupCanvas(opts: RenderOpSetupOptions): DrawRect {
       ctx.stroke();
     }
 
-    const label = `${Math.round(cluster.share * 100)}% (n=${cluster.n_stretches})`;
+    const label = `${Math.round(cluster.share * 100)}% (n=${cluster.n_rounds} rounds)`;
     ctx.font = '600 11px "IBM Plex Mono", monospace';
     const tw = ctx.measureText(label).width;
     const bx = Math.min(rect.x + rect.size - tw - 10, Math.max(rect.x + 6, pos.px + radius + 6));

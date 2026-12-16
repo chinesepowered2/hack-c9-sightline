@@ -516,6 +516,7 @@ function validateOpWindowCluster(value: unknown, path: string): OpWindowCluster 
 function validateOpWindowStat(value: unknown, path: string): OpWindowStat {
   const rec = expectRecord(value, path);
   const clustersArr = expectArray(rec['clusters'], `${path}.clusters`);
+  const calloutsArr = expectArray(rec['callouts'], `${path}.callouts`);
   return {
     window: validateOpWindowName(rec['window'], `${path}.window`),
     n_stretches: expectNumber(rec['n_stretches'], `${path}.n_stretches`),
@@ -528,6 +529,7 @@ function validateOpWindowStat(value: unknown, path: string): OpWindowStat {
     passive_count: expectNumber(rec['passive_count'], `${path}.passive_count`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
     clusters: clustersArr.map((item, idx) => validateOpWindowCluster(item, `${path}.clusters[${idx}]`)),
+    callouts: calloutsArr.map((item, idx) => validateOpWindowCluster(item, `${path}.callouts[${idx}]`)),
   };
 }
 
@@ -578,6 +580,7 @@ function validatePistolSideStat(value: unknown, path: string): PistolSideStat {
     first_duel_wins: expectNumber(rec['first_duel_wins'], `${path}.first_duel_wins`),
     first_duel_total: expectNumber(rec['first_duel_total'], `${path}.first_duel_total`),
     first_duel_win_rate: expectNumber(rec['first_duel_win_rate'], `${path}.first_duel_win_rate`),
+    first_duel_low_sample: expectBoolean(rec['first_duel_low_sample'], `${path}.first_duel_low_sample`),
     low_sample: expectBoolean(rec['low_sample'], `${path}.low_sample`),
   };
 }

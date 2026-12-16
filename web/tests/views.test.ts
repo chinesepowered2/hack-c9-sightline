@@ -37,6 +37,24 @@ describe('Op Profiler headline template', () => {
       aggressive_count: 11,
       passive_count: 4,
       low_sample: false,
+      callouts: [
+        {
+          cx: 100,
+          cy: 200,
+          callout: 'A site',
+          n_stretches: 14,
+          n_rounds: 11,
+          n_matches: 4,
+          share: 0.8,
+          mean_hold_s: 9.1,
+          op_kills: 5,
+          died_holding: 2,
+          aggression: 'aggressive_forward',
+          top_holder: 'PlayerOp',
+          top_agent: 'jett',
+          low_sample: false,
+        },
+      ],
       clusters: [
         {
           cx: 100,
@@ -74,11 +92,11 @@ describe('Op Profiler headline template', () => {
     };
 
     expect(formatOpHeadline('FlyQuest Red', win)).toBe(
-      "FlyQuest Red's Operator is at A site in 80% of defensive stretches in the first 20 s (n=15)",
+      "FlyQuest Red's Operator is at A site in 80% of defensive rounds in the first 20 s (n=14 rounds)",
     );
   });
 
-  it('falls back to no dominant tendency below 60% support or below n=10 stretches', () => {
+  it('falls back to no dominant tendency below 60% support or below n=10 rounds', () => {
     const lowShare: OpWindowStat = {
       window: '0-20',
       n_stretches: 15,
@@ -90,6 +108,24 @@ describe('Op Profiler headline template', () => {
       aggressive_count: 5,
       passive_count: 10,
       low_sample: false,
+      callouts: [
+        {
+          cx: 0,
+          cy: 0,
+          callout: 'Mid',
+          n_stretches: 8,
+          n_rounds: 8,
+          n_matches: 3,
+          share: 0.59,
+          mean_hold_s: 5.0,
+          op_kills: 2,
+          died_holding: 2,
+          aggression: 'passive_deep',
+          top_holder: 'PlayerOp',
+          top_agent: 'chamber',
+          low_sample: false,
+        },
+      ],
       clusters: [
         {
           cx: 0,
@@ -109,15 +145,18 @@ describe('Op Profiler headline template', () => {
         },
       ],
     };
-    expect(formatOpHeadline('FlyQuest Red', lowShare)).toBe('no dominant early window tendency (n=15)');
+    expect(formatOpHeadline('FlyQuest Red', lowShare)).toBe(
+      'no dominant early window tendency (n=15 rounds)',
+    );
 
     const lowN: OpWindowStat = {
       ...lowShare,
-      n_stretches: 9,
+      n_rounds: 9,
       clusters: [{ ...lowShare.clusters[0]!, share: 0.78 }],
+      callouts: [{ ...lowShare.callouts[0]!, share: 0.78 }],
     };
-    expect(formatOpHeadline('FlyQuest Red', lowN)).toBe('no dominant early window tendency (n=9)');
-    expect(formatOpHeadline('FlyQuest Red', undefined)).toBe('no dominant early window tendency (n=0)');
+    expect(formatOpHeadline('FlyQuest Red', lowN)).toBe('no dominant early window tendency (n=9 rounds)');
+    expect(formatOpHeadline('FlyQuest Red', undefined)).toBe('no dominant early window tendency (n=0 rounds)');
   });
 });
 
@@ -230,6 +269,52 @@ describe('Counter card filtering, sorting, and grouping', () => {
     const parsed = parseCounterCardDetails(sampleCards[1]!);
     expect(parsed.conditionText).toContain('Clear Mid alarmbot');
     expect(parsed.suggestedAnswer).toContain('Raze Paint Shells');
+  });
+
+  it('parses op and pistol templates into condition and actionable answer', () => {
+    const base: CounterCard = {
+      id: 'op1',
+      kind: 'op_setup_window',
+      map: 'lotus',
+      side: 'defender',
+      title: 'Deny B site Op in 0-20 s (92%)',
+      text:
+        'Their Op (Zellsis on vyse) holds B site in 92% of 0-20 s rounds ' +
+        '(11/12 rounds, 24/35 stretches, passive deep): smoke B site or wait out the timing.',
+      support: 0.917,
+      numerator: 11,
+      denominator: 12,
+      n_matches: 7,
+      patches: ['10.01'],
+      callout: 'B site',
+      low_sample: false,
+    };
+    const plain = parseCounterCardDetails(base);
+    expect(plain.conditionText).toContain('11/12 rounds');
+    expect(plain.suggestedAnswer).toBe('smoke B site or wait out the timing.');
+
+    const rotating: CounterCard = {
+      ...base,
+      text:
+        'Their Op (Zellsis on vyse) holds B site in 67% of 0-20 s rounds ' +
+        '(12/18 rounds, 14/20 stretches, passive deep): smoke B site or wait out the timing; ' +
+        'then shifts to Mid (67% of 15 rounds in 20-40 s).',
+    };
+    const rot = parseCounterCardDetails(rotating);
+    expect(rot.suggestedAnswer).toBe('smoke B site or wait out the timing');
+    expect(rot.conditionText).toContain('then shifts to Mid (67% of 15 rounds in 20-40 s).');
+
+    const pistol: CounterCard = {
+      ...base,
+      id: 'p1',
+      kind: 'pistol_pattern',
+      text:
+        'On lotus defender pistol, they convert 64% of rounds (9/14 rounds): ' +
+        'default slower and clear retake utility.',
+    };
+    const p = parseCounterCardDetails(pistol);
+    expect(p.suggestedAnswer).toBe('default slower and clear retake utility.');
+    expect(p.conditionText).toContain('9/14 rounds');
   });
 });
 

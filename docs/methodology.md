@@ -123,7 +123,8 @@ detail. The evidence chip names the richest selected ability and its own margin,
 "Shear n = 28/87 rounds, 3 matches": Shear was cast in 28 of 87 defender rounds on Lotus across 3 series.
 Cell tooltips count casts, not rounds ("12 casts / 87 rounds"), because a round can hold several casts.
 Counter-plan cards require support >= 60% AND >= 10 rounds and are pure deterministic templates over the
-aggregates.
+aggregates; the exact scoring rules, including the first-contact cutoff and the predictability score,
+are in section 9.
 
 ## 8. What ships to the browser
 
@@ -135,3 +136,42 @@ declares `"compression": "gzip"`. The loader decompresses in the browser with De
 also accepts hosts that transparently decode `.gz` responses. The full-corpus export is 818 files,
 about 7.0 MB compressed, with no pruned dimensions. An automated test enforces docs/data-policy.md on
 every export, decompressing transparently and keeping every assertion.
+
+## 9. Scoring and counter rules
+
+Support is always counted in distinct rounds, never in events or stretches, so a player who casts or
+re-peeks five times in one round contributes one round of support.
+
+- Operator setup windows. Merged defense stretches are split into time windows (0-20, 20-40,
+  40+ s) and described at two granularities. The setup map shows DBSCAN micro-clusters (eps 350 cm,
+  min 4 stretches) for exact angles. Cards and the Op headline use CALLOUT rollups: every merged
+  stretch in the window is assigned to its nearest map anchor (the same callouts the map labels),
+  and support is `callout rounds / window rounds` in distinct rounds, so two angles 10 m apart inside
+  one site count together instead of splitting below the gate. Cards and the headline require
+  share >= 60%, window >= 10 rounds AND callout >= 10 rounds; a card quotes both fractions, for
+  example "12/18 rounds, 14/20 stretches". Micro-cluster shares use the same rounds-based formula
+  against the window denominator. A rotate clause ("then shifts to ...") is appended only when the
+  next window's best callout independently passes the same gates, and it quotes that window's round
+  denominator. Callouts and clusters under 8 rounds carry the low-sample badge. Windows with no
+  dominant callout say so instead of stretching the truth: re-peeking five times in one round is one
+  round of evidence, never five.
+- Setup fingerprints. Early utility casts per (player, agent, ability) are DBSCAN-clustered; share is
+  `cluster rounds / player-side rounds` (the denominator never drops below the numerator). A fingerprint
+  is low-sample when its cluster rounds or its denominator is under 8. Trap cards use the same 60% /
+  10-round gates on both share and cluster rounds. Utility answers are looked up by the normalized
+  ability id (lowercase, spaces and hyphens become underscores), so "cyber-cage" resolves like
+  "cyber_cage".
+- First contact. The opening duel of a round is its first kill at round time <= 5 s; kills without a
+  round timestamp or after 5 s do not count, so pistol first-duel rates measure actual opening contact
+  rather than any first kill of the round. A side's first-duel rate under 8 rounds carries its own
+  low-sample badge, separate from the side's total pistol rounds.
+- Predictability (self-scout). For each (player, agent, ability) group with at least one early-setup
+  cluster, let the counts be the group's cluster round counts plus one residual count of early-cast
+  rounds not covered by any cluster. The group score is Shannon entropy normalized by ln(max(2, k)):
+  0 when one cluster covers every early round, 1 for a uniform spread. The team map-side score is the
+  mean of group scores weighted by each group's early-cast round count; it is null when no clusters
+  exist. Worked example: Killjoy's Alarmbot appears in 12 early rounds, 10 of them in one cluster and
+  2 elsewhere, giving counts [10, 2], H = 0.4506 nats, score 0.4506 / ln 2 = 0.65. A teammate whose
+  setups cover 12 rounds half in each of two clusters scores 1.0; the support-weighted team score here
+  is (0.65 x 12 + 1.0 x 12) / 24 = 0.83. Low scores mean opponents can pre-aim your defaults; the UI
+  bands are readable (< 0.35), mixed (0.35 to 0.7) and varied (> 0.7).

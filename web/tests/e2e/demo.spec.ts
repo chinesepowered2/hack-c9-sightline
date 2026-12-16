@@ -100,6 +100,11 @@ test.describe('Sightline demo story (idea.md 2.4)', () => {
     await expect(opWindowSummary).toContainText(/\d+%/);
     await expect(opWindowSummary).toContainText(/n=\d+/);
 
+    const calloutRows = page.locator('.op-callout-row');
+    if ((await calloutRows.count()) > 0) {
+      await expect(calloutRows.first()).toContainText(/n=\d+\/\d+ rounds/);
+    }
+
     await page.screenshot({ path: `${SHOTS_DIR}/03-op-profiler.png` });
 
     // 3. Scouting Report + print media styles

@@ -309,27 +309,31 @@ def _format_op_map_payload(raw: dict[str, Any]) -> dict[str, Any]:
         "min_y": _round_coord(float(bounds_raw["min_y"])),
         "max_y": _round_coord(float(bounds_raw["max_y"])),
     }
+    def cluster_out(c: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "cx": _round_coord(float(c["cx"])),
+            "cy": _round_coord(float(c["cy"])),
+            "callout": str(c["callout"]),
+            "n_stretches": int(c["n_stretches"]),
+            "n_rounds": int(c["n_rounds"]),
+            "n_matches": int(c["n_matches"]),
+            "share": round(float(c["share"]), 3),
+            "mean_hold_s": _round_weight(float(c["mean_hold_s"])),
+            "op_kills": int(c["op_kills"]),
+            "died_holding": int(c["died_holding"]),
+            "aggression": str(c["aggression"]),
+            "top_holder": str(c["top_holder"]),
+            "top_agent": str(c["top_agent"]),
+            "low_sample": bool(c["low_sample"]),
+        }
+
     windows_out = []
     for w in raw.get("windows", []):
         clusters_out = [
-            {
-                "cx": _round_coord(float(c["cx"])),
-                "cy": _round_coord(float(c["cy"])),
-                "callout": str(c["callout"]),
-                "n_stretches": int(c["n_stretches"]),
-                "n_rounds": int(c["n_rounds"]),
-                "n_matches": int(c["n_matches"]),
-                "share": round(float(c["share"]), 3),
-                "mean_hold_s": _round_weight(float(c["mean_hold_s"])),
-                "op_kills": int(c["op_kills"]),
-                "died_holding": int(c["died_holding"]),
-                "aggression": str(c["aggression"]),
-                "top_holder": str(c["top_holder"]),
-                "top_agent": str(c["top_agent"]),
-                "low_sample": bool(c["low_sample"]),
-            }
-            for c in w.get("clusters", [])
-            if int(c["n_stretches"]) >= 4
+            cluster_out(c) for c in w.get("clusters", []) if int(c["n_stretches"]) >= 4
+        ]
+        callouts_out = [
+            cluster_out(c) for c in w.get("callouts", []) if int(c["n_stretches"]) >= 4
         ]
         windows_out.append(
             {
@@ -344,6 +348,7 @@ def _format_op_map_payload(raw: dict[str, Any]) -> dict[str, Any]:
                 "passive_count": int(w["passive_count"]),
                 "low_sample": bool(w["low_sample"]),
                 "clusters": clusters_out,
+                "callouts": callouts_out,
             }
         )
 

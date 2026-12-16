@@ -422,6 +422,7 @@ export function Report({
                                 {Math.round(s.win_rate * 100)}% ({s.wins}/{s.n_rounds} rounds), opening
                                 duel {Math.round(s.first_duel_win_rate * 100)}% ({s.first_duel_wins}/
                                 {s.first_duel_total})
+                                {s.first_duel_low_sample ? ' [Low sample]' : ''}
                               </li>
                             ))}
                           </ul>

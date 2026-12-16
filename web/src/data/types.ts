@@ -241,6 +241,7 @@ export interface OpWindowStat {
   readonly passive_count: number;
   readonly low_sample: boolean;
   readonly clusters: readonly OpWindowCluster[];
+  readonly callouts: readonly OpWindowCluster[];
 }
 
 export interface OpHandoffStat {
@@ -274,6 +275,7 @@ export interface PistolSideStat {
   readonly first_duel_wins: number;
   readonly first_duel_total: number;
   readonly first_duel_win_rate: number;
+  readonly first_duel_low_sample: boolean;
   readonly low_sample: boolean;
 }
 

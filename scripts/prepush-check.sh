@@ -15,11 +15,14 @@ if ! git check-ignore -q .env; then
   echo "FAIL: .env is not git-ignored"; fail=1
 fi
 
+secret_patterns=$(mktemp)
+trap 'rm -f "$secret_patterns"' EXIT
 if [ -f .env ]; then
   while IFS='=' read -r name value; do
     case "$name" in ''|\#*) continue;; esac
     [ -z "$value" ] && continue
-    if git log --all -p --no-color | grep -qF -- "$value"; then
+    printf '%s\n' "$value" >> "$secret_patterns"
+    if git log --all -p --no-color | grep -cF -- "$value" >/dev/null; then
       echo "FAIL: value of $name found in git history"; fail=1
     fi
     if git grep -I -qF -- "$value" -- . 2>/dev/null; then
@@ -28,9 +31,23 @@ if [ -f .env ]; then
   done < .env
 fi
 
-if git ls-files -z | xargs -0 grep -lP '\x{2014}' 2>/dev/null | grep -q .; then
-  echo "FAIL: em dash found in tracked files:"
-  git ls-files -z | xargs -0 grep -lP '\x{2014}' || true
+emdash_hits=""
+while IFS= read -r -d '' f; do
+  case "$f" in
+    *.gz)
+      if gzip -dc -- "$f" | grep -cP '\x{2014}' >/dev/null; then emdash_hits+="$f"$'\n'; fi
+      if [ -s "$secret_patterns" ] && gzip -dc -- "$f" | grep -cFf "$secret_patterns" >/dev/null; then
+        echo "FAIL: secret value found in decoded $f"; fail=1
+      fi
+      ;;
+    *)
+      if grep -qP '\x{2014}' -- "$f" 2>/dev/null; then emdash_hits+="$f"$'\n'; fi
+      ;;
+  esac
+done < <(git ls-files -z)
+if [ -n "$emdash_hits" ]; then
+  echo "FAIL: em dash found in tracked files (gzip scanned decoded):"
+  printf '%s' "$emdash_hits"
   fail=1
 fi
 
