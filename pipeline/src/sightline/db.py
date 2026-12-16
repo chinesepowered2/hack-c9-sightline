@@ -8,7 +8,13 @@ from pathlib import Path
 import duckdb
 
 from sightline.meta import GameMeta, SeriesMeta
-from sightline.replay import PlayerRoundRecord, RoundRecord, TeamEconomyRecord
+from sightline.replay import (
+    DamageEventRecord,
+    PlayerRoundRecord,
+    RoundRecord,
+    TeamEconomyRecord,
+    UtilityCastRecord,
+)
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS series_meta (
@@ -56,6 +62,7 @@ CREATE TABLE IF NOT EXISTS rounds (
     team2_side VARCHAR,
     bomb_planted_at VARCHAR,
     round_type VARCHAR,
+    freezetime_ended_at VARCHAR,
     PRIMARY KEY (series_id, game_id, round_number)
 );
 
@@ -84,6 +91,63 @@ CREATE TABLE IF NOT EXISTS player_rounds (
     PRIMARY KEY (series_id, game_id, round_number, player_id)
 );
 
+CREATE TABLE IF NOT EXISTS utility_casts (
+    series_id VARCHAR,
+    game_id VARCHAR,
+    grid_event_id VARCHAR,
+    occurred_at VARCHAR,
+    round_number INTEGER,
+    t_round_seconds DOUBLE,
+    phase VARCHAR,
+    player_id VARCHAR,
+    team_id VARCHAR,
+    side VARCHAR,
+    character_id VARCHAR,
+    ability VARCHAR,
+    slot VARCHAR,
+    quality VARCHAR,
+    low_rate BOOLEAN,
+    cast_x DOUBLE,
+    cast_y DOUBLE,
+    cast_z DOUBLE,
+    view_x DOUBLE,
+    view_y DOUBLE,
+    view_z DOUBLE,
+    vel_x DOUBLE,
+    vel_y DOUBLE,
+    vel_z DOUBLE,
+    est_x DOUBLE,
+    est_y DOUBLE,
+    family VARCHAR,
+    confidence DOUBLE,
+    capped BOOLEAN,
+    PRIMARY KEY (series_id, grid_event_id)
+);
+
+CREATE TABLE IF NOT EXISTS damage_events (
+    series_id VARCHAR,
+    game_id VARCHAR,
+    round_number INTEGER,
+    occurred_at VARCHAR,
+    source_player_id VARCHAR,
+    ability VARCHAR,
+    victim_id VARCHAR,
+    victim_x DOUBLE,
+    victim_y DOUBLE
+);
+
+CREATE TABLE IF NOT EXISTS validation_stats (
+    ability VARCHAR PRIMARY KEY,
+    family VARCHAR,
+    n_pairs INTEGER,
+    median_error DOUBLE,
+    p25_error DOUBLE,
+    p75_error DOUBLE,
+    fitted_v0 DOUBLE,
+    holdout_median_error DOUBLE,
+    updated_at TIMESTAMPTZ
+);
+
 CREATE TABLE IF NOT EXISTS processed_series (
     series_id VARCHAR PRIMARY KEY,
     code_version VARCHAR,
@@ -98,6 +162,7 @@ def open_db(db_path: Path) -> duckdb.DuckDBPyConnection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = duckdb.connect(str(db_path))
     conn.execute(SCHEMA_SQL)
+    conn.execute("ALTER TABLE rounds ADD COLUMN IF NOT EXISTS freezetime_ended_at VARCHAR")
     return conn
 
 
@@ -121,12 +186,18 @@ def write_series_transaction(
     team_economy: list[TeamEconomyRecord],
     player_rounds: list[PlayerRoundRecord],
     code_version: str,
+    utility_casts: list[UtilityCastRecord] | None = None,
+    damage_events: list[DamageEventRecord] | None = None,
 ) -> None:
     """Atomically replace and record all derived rows for a single series."""
     sid = series_meta.series_id
     now = datetime.now(tz=UTC)
+    casts_list = utility_casts or []
+    damage_list = damage_events or []
     conn.execute("BEGIN TRANSACTION")
     try:
+        conn.execute("DELETE FROM damage_events WHERE series_id = ?", [sid])
+        conn.execute("DELETE FROM utility_casts WHERE series_id = ?", [sid])
         conn.execute("DELETE FROM player_rounds WHERE series_id = ?", [sid])
         conn.execute("DELETE FROM team_economy WHERE series_id = ?", [sid])
         conn.execute("DELETE FROM rounds WHERE series_id = ?", [sid])
@@ -187,8 +258,9 @@ def write_series_transaction(
                 INSERT INTO rounds (
                     series_id, game_id, round_number, started_at, ended_at,
                     start_clock_seconds, end_clock_seconds, finished, winner_team_id,
-                    team1_id, team1_side, team2_id, team2_side, bomb_planted_at, round_type
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    team1_id, team1_side, team2_id, team2_side, bomb_planted_at,
+                    round_type, freezetime_ended_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     (
@@ -207,6 +279,7 @@ def write_series_transaction(
                         r.team2_side,
                         r.bomb_planted_at,
                         r.round_type,
+                        r.freezetime_ended_at,
                     )
                     for r in rounds
                 ],
@@ -256,6 +329,83 @@ def write_series_transaction(
                         p.deaths,
                     )
                     for p in player_rounds
+                ],
+            )
+
+        if casts_list:
+            conn.executemany(
+                """
+                INSERT INTO utility_casts (
+                    series_id, game_id, grid_event_id, occurred_at, round_number,
+                    t_round_seconds, phase, player_id, team_id, side, character_id,
+                    ability, slot, quality, low_rate,
+                    cast_x, cast_y, cast_z, view_x, view_y, view_z, vel_x, vel_y, vel_z,
+                    est_x, est_y, family, confidence, capped
+                ) VALUES (
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?
+                )
+                """,
+                [
+                    (
+                        u.series_id,
+                        u.game_id,
+                        u.grid_event_id,
+                        u.occurred_at,
+                        u.round_number,
+                        u.t_round_seconds,
+                        u.phase,
+                        u.player_id,
+                        u.team_id,
+                        u.side,
+                        u.character_id,
+                        u.ability,
+                        u.slot,
+                        u.quality,
+                        u.low_rate,
+                        u.cast_x,
+                        u.cast_y,
+                        u.cast_z,
+                        u.view_x,
+                        u.view_y,
+                        u.view_z,
+                        u.vel_x,
+                        u.vel_y,
+                        u.vel_z,
+                        u.est_x,
+                        u.est_y,
+                        u.family,
+                        u.confidence,
+                        u.capped,
+                    )
+                    for u in casts_list
+                ],
+            )
+
+        if damage_list:
+            conn.executemany(
+                """
+                INSERT INTO damage_events (
+                    series_id, game_id, round_number, occurred_at,
+                    source_player_id, ability, victim_id, victim_x, victim_y
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        d.series_id,
+                        d.game_id,
+                        d.round_number,
+                        d.occurred_at,
+                        d.source_player_id,
+                        d.ability,
+                        d.victim_id,
+                        d.victim_x,
+                        d.victim_y,
+                    )
+                    for d in damage_list
                 ],
             )
 

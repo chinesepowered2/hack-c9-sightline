@@ -7,8 +7,16 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
+from sightline.ability_params import ABILITY_PARAMS, AbilityFamily
 from sightline.economy import RoundType, classify_round_type
+from sightline.estimator import MapBounds, estimate_landing
 from sightline.meta import RosterEntry
+from sightline.utility import (
+    LOW_RATE_FRAME_GAP_MS,
+    RoundPhase,
+    SupplementCast,
+    compute_round_timing,
+)
 
 
 @dataclass(frozen=True)
@@ -30,6 +38,57 @@ class RoundRecord:
     team2_side: str | None
     bomb_planted_at: str | None
     round_type: RoundType
+    freezetime_ended_at: str | None = None
+
+
+@dataclass(frozen=True)
+class UtilityCastRecord:
+    """Derived utility cast row for the DuckDB utility_casts table."""
+
+    series_id: str
+    game_id: str
+    grid_event_id: str
+    occurred_at: str | None
+    round_number: int | None
+    t_round_seconds: float | None
+    phase: RoundPhase
+    player_id: str
+    team_id: str | None
+    side: str | None
+    character_id: str | None
+    ability: str | None
+    slot: str | None
+    quality: str
+    low_rate: bool
+    cast_x: float | None
+    cast_y: float | None
+    cast_z: float | None
+    view_x: float | None
+    view_y: float | None
+    view_z: float | None
+    vel_x: float | None
+    vel_y: float | None
+    vel_z: float | None
+    est_x: float | None
+    est_y: float | None
+    family: AbilityFamily
+    confidence: float
+    capped: bool
+
+
+@dataclass(frozen=True)
+class DamageEventRecord:
+    """Derived ability-attributed damage event row for the local DuckDB damage_events table."""
+
+    series_id: str
+    game_id: str
+    round_number: int | None
+    occurred_at: str | None
+    source_player_id: str
+    ability: str
+    victim_id: str
+    victim_x: float | None
+    victim_y: float | None
 
 
 @dataclass(frozen=True)
@@ -83,6 +142,8 @@ class SessionReplay:
     player_rounds: list[PlayerRoundRecord]
     purchases: list[PurchaseEvent]
     rolled_back_games: set[str]
+    utility_casts: list[UtilityCastRecord] = field(default_factory=list)
+    damage_events: list[DamageEventRecord] = field(default_factory=list)
 
 
 @dataclass
@@ -95,6 +156,8 @@ class ReplayResult:
     rounds: list[RoundRecord]
     team_economy: list[TeamEconomyRecord]
     player_rounds: list[PlayerRoundRecord]
+    utility_casts: list[UtilityCastRecord] = field(default_factory=list)
+    damage_events: list[DamageEventRecord] = field(default_factory=list)
 
 
 def _is_id_dict_list(items: list[Any]) -> bool:
@@ -153,7 +216,20 @@ class _RoundDraft:
     team_money: dict[str, int] = field(default_factory=dict)
     team_loadout: dict[str, int] = field(default_factory=dict)
     bomb_planted_at: str | None = None
+    freezetime_ended_at: str | None = None
     player_rounds: dict[str, PlayerRoundRecord] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class _PendingUtilityCast:
+    game_id: str
+    round_number: int | None
+    occurred_at: str | None
+    supp: SupplementCast
+    team_id: str | None
+    side: str | None
+    character_id: str | None
+    map_bounds: MapBounds | None
 
 
 def _as_int(value: Any, default: int = 0) -> int:
@@ -181,6 +257,83 @@ def _extract_clock_seconds(game: dict[str, Any]) -> int | None:
     if isinstance(clock, dict):
         return _as_optional_int(clock.get("currentSeconds"))
     return None
+
+
+def _extract_map_bounds(game: dict[str, Any]) -> MapBounds | None:
+    map_obj = game.get("map")
+    if not isinstance(map_obj, dict):
+        return None
+    bounds = map_obj.get("bounds")
+    if not isinstance(bounds, dict):
+        return None
+    bmin = bounds.get("min")
+    bmax = bounds.get("max")
+    if not isinstance(bmin, dict) or not isinstance(bmax, dict):
+        return None
+    min_x, min_y = bmin.get("x"), bmin.get("y")
+    max_x, max_y = bmax.get("x"), bmax.get("y")
+    if (
+        isinstance(min_x, (int, float))
+        and isinstance(min_y, (int, float))
+        and isinstance(max_x, (int, float))
+        and isinstance(max_y, (int, float))
+    ):
+        return MapBounds(
+            min_x=float(min_x),
+            min_y=float(min_y),
+            max_x=float(max_x),
+            max_y=float(max_y),
+        )
+    return None
+
+
+def _extract_player_position_2d(target: dict[str, Any]) -> tuple[float | None, float | None]:
+    state = target.get("state")
+    if not isinstance(state, dict):
+        return None, None
+    pos: Any = None
+    game_state = state.get("game")
+    if isinstance(game_state, dict):
+        pos = game_state.get("position")
+    if not isinstance(pos, dict):
+        pos = state.get("position")
+    if not isinstance(pos, dict):
+        return None, None
+    x = pos.get("x")
+    y = pos.get("y")
+    if (
+        isinstance(x, (int, float))
+        and isinstance(y, (int, float))
+        and not isinstance(x, bool)
+        and not isinstance(y, bool)
+    ):
+        return float(x), float(y)
+    return None, None
+
+
+def _extract_ability_damage_sources(actor: dict[str, Any]) -> list[str]:
+    candidates: list[Any] = []
+    state_delta = actor.get("stateDelta")
+    if isinstance(state_delta, dict):
+        delta_game = state_delta.get("game")
+        if isinstance(delta_game, dict) and isinstance(delta_game.get("damageDealtSources"), list):
+            candidates = delta_game["damageDealtSources"]
+        elif isinstance(state_delta.get("round"), dict):
+            delta_round = state_delta["round"]
+            if isinstance(delta_round.get("damageDealtSources"), list):
+                candidates = delta_round["damageDealtSources"]
+
+    abilities: list[str] = []
+    seen: set[str] = set()
+    for entry in candidates:
+        if not isinstance(entry, dict):
+            continue
+        source_obj = entry.get("source")
+        name = source_obj.get("name") if isinstance(source_obj, dict) else None
+        if isinstance(name, str) and name in ABILITY_PARAMS and name not in seen:
+            seen.add(name)
+            abilities.append(name)
+    return abilities
 
 
 def _current_game(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any] | None:
@@ -369,15 +522,21 @@ class _SessionAccumulator:
         series_id: str,
         session_number: int,
         rosters: dict[tuple[str, str], dict[str, RosterEntry]] | None,
+        supplement_casts: dict[str, SupplementCast] | None = None,
+        series_low_rate: bool = False,
     ) -> None:
         self.series_id = series_id
         self.session_number = session_number
         self.rosters = rosters or {}
+        self.supplement_casts = supplement_casts or {}
+        self.series_low_rate = series_low_rate
         self.state: dict[str, Any] = {}
         self.rounds: dict[tuple[str, int], _RoundDraft] = {}
         self.current_round_by_game: dict[str, int] = {}
         self.rolled_back_games: set[str] = set()
         self.purchases: list[PurchaseEvent] = []
+        self.pending_utility_casts: list[_PendingUtilityCast] = []
+        self.damage_events: list[DamageEventRecord] = []
         self.seen_events: int = 0
 
     def apply_event(self, occurred_at: str | None, event: dict[str, Any]) -> None:
@@ -414,13 +573,17 @@ class _SessionAccumulator:
         if event_type == "game-started-round":
             self._handle_round_start(game, event, occurred_at)
         elif event_type == "round-ended-freezetime":
-            self._handle_freezetime_end(game, event)
+            self._handle_freezetime_end(game, event, occurred_at)
         elif event_type == "player-completed-plantBomb":
             self._handle_bomb_plant(game_id, occurred_at)
         elif event_type == "team-won-round":
             self._handle_team_won_round(game_id, event)
         elif event_type == "game-ended-round":
             self._handle_round_end(game, event, occurred_at)
+        elif event_type == "player-used-ability":
+            self._handle_player_used_ability(game, event, occurred_at)
+        elif event_type == "player-damaged-player":
+            self._handle_player_damaged_player(game_id, event, occurred_at)
 
     def _handle_rollback_game(self, event: dict[str, Any]) -> None:
         target = event.get("target")
@@ -438,6 +601,10 @@ class _SessionAccumulator:
         self.rounds = {k: v for k, v in self.rounds.items() if k[0] != game_id}
         self.current_round_by_game.pop(game_id, None)
         self.purchases = [p for p in self.purchases if p.game_id != game_id]
+        self.pending_utility_casts = [
+            c for c in self.pending_utility_casts if c.game_id != game_id
+        ]
+        self.damage_events = [d for d in self.damage_events if d.game_id != game_id]
 
     def _handle_purchase(self, event: dict[str, Any]) -> None:
         actor = event.get("actor")
@@ -518,7 +685,12 @@ class _SessionAccumulator:
             draft.start_clock_seconds = _extract_clock_seconds(game)
         _capture_team_economy(draft, game)
 
-    def _handle_freezetime_end(self, game: dict[str, Any], event: dict[str, Any]) -> None:
+    def _handle_freezetime_end(
+        self,
+        game: dict[str, Any],
+        event: dict[str, Any],
+        occurred_at: str | None,
+    ) -> None:
         game_id = str(game["id"])
         seg = _current_segment(game, event)
         round_number = (
@@ -529,7 +701,145 @@ class _SessionAccumulator:
         if round_number <= 0:
             return
         draft = self._get_or_create_round(game_id, round_number)
+        if draft.freezetime_ended_at is None and occurred_at is not None:
+            draft.freezetime_ended_at = occurred_at
         _capture_team_economy(draft, game)
+
+    def _lookup_player_context(
+        self,
+        game: dict[str, Any],
+        game_id: str,
+        player_id: str,
+        actor: dict[str, Any] | None,
+    ) -> tuple[str | None, str | None, str | None]:
+        team_id: str | None = None
+        side: str | None = None
+        character_id: str | None = None
+
+        if isinstance(actor, dict):
+            actor_state = actor.get("state")
+            if isinstance(actor_state, dict):
+                if actor_state.get("teamId") is not None:
+                    team_id = str(actor_state["teamId"])
+                raw_side = actor_state.get("side")
+                if isinstance(raw_side, str) and raw_side:
+                    side = raw_side
+
+        roster_map = self.rosters.get((self.series_id, game_id))
+        if roster_map is not None and player_id in roster_map:
+            entry = roster_map[player_id]
+            if team_id is None and entry.team_id:
+                team_id = entry.team_id
+            if entry.character_id:
+                character_id = entry.character_id
+            if side is None and entry.side:
+                side = entry.side
+
+        if team_id is None or side is None or character_id is None:
+            teams = game.get("teams")
+            if isinstance(teams, list):
+                for team in teams:
+                    if not isinstance(team, dict):
+                        continue
+                    players = team.get("players")
+                    if not isinstance(players, list):
+                        continue
+                    for player in players:
+                        if not isinstance(player, dict) or str(player.get("id")) != player_id:
+                            continue
+                        if team_id is None and team.get("id") is not None:
+                            team_id = str(team["id"])
+                        if side is None and isinstance(team.get("side"), str) and team["side"]:
+                            side = team["side"]
+                        if character_id is None:
+                            char_obj = player.get("character")
+                            if isinstance(char_obj, dict) and char_obj.get("id") is not None:
+                                character_id = str(char_obj["id"])
+                        break
+
+        return team_id, side, character_id
+
+    def _handle_player_used_ability(
+        self,
+        game: dict[str, Any],
+        event: dict[str, Any],
+        occurred_at: str | None,
+    ) -> None:
+        if not self.supplement_casts:
+            return
+        event_id = event.get("id")
+        if not isinstance(event_id, str):
+            return
+        supp = self.supplement_casts.get(event_id)
+        if supp is None:
+            return
+
+        game_id = str(game["id"])
+        round_number = self.current_round_by_game.get(game_id)
+        actor = event.get("actor")
+        actor_dict = actor if isinstance(actor, dict) else None
+        player_id = supp.player_id or (
+            str(actor_dict["id"])
+            if actor_dict is not None and actor_dict.get("id") is not None
+            else ""
+        )
+        team_id, side, character_id = self._lookup_player_context(
+            game, game_id, player_id, actor_dict
+        )
+        if round_number is not None and team_id is not None and side is None:
+            draft = self.rounds.get((game_id, round_number))
+            if draft is not None:
+                side = draft.team_sides.get(team_id)
+
+        self.pending_utility_casts.append(
+            _PendingUtilityCast(
+                game_id=game_id,
+                round_number=round_number,
+                occurred_at=occurred_at or supp.occurred_at,
+                supp=supp,
+                team_id=team_id,
+                side=side,
+                character_id=character_id,
+                map_bounds=_extract_map_bounds(game),
+            )
+        )
+
+    def _handle_player_damaged_player(
+        self,
+        game_id: str,
+        event: dict[str, Any],
+        occurred_at: str | None,
+    ) -> None:
+        actor = event.get("actor")
+        target = event.get("target")
+        if not isinstance(actor, dict) or actor.get("id") is None:
+            return
+        if not isinstance(target, dict) or target.get("id") is None:
+            return
+
+        ability_sources = _extract_ability_damage_sources(actor)
+        if not ability_sources:
+            return
+
+        round_number = self.current_round_by_game.get(game_id)
+        source_player_id = str(actor["id"])
+        victim_id = str(target["id"])
+        victim_x, victim_y = _extract_player_position_2d(target)
+
+        for ability in ability_sources:
+            self.damage_events.append(
+                DamageEventRecord(
+                    series_id=self.series_id,
+                    game_id=game_id,
+                    round_number=round_number,
+                    occurred_at=occurred_at,
+                    source_player_id=source_player_id,
+                    ability=ability,
+                    victim_id=victim_id,
+                    victim_x=victim_x,
+                    victim_y=victim_y,
+                )
+            )
 
     def _handle_bomb_plant(self, game_id: str, occurred_at: str | None) -> None:
         round_number = self.current_round_by_game.get(game_id)
@@ -622,6 +932,7 @@ class _SessionAccumulator:
                     team2_side=draft.team_sides.get(team2_id) if team2_id is not None else None,
                     bomb_planted_at=draft.bomb_planted_at,
                     round_type=round_type,
+                    freezetime_ended_at=draft.freezetime_ended_at,
                 )
             )
 
@@ -643,6 +954,73 @@ class _SessionAccumulator:
             for pid in sorted(draft.player_rounds.keys()):
                 player_rounds_out.append(draft.player_rounds[pid])
 
+        utility_casts_out: list[UtilityCastRecord] = []
+        for pending in self.pending_utility_casts:
+            if pending.game_id in self.rolled_back_games:
+                continue
+            cast_draft: _RoundDraft | None = (
+                self.rounds.get((pending.game_id, pending.round_number))
+                if pending.round_number is not None
+                else None
+            )
+            t_round_seconds, phase = compute_round_timing(
+                occurred_at=pending.occurred_at,
+                freezetime_ended_at=(
+                    cast_draft.freezetime_ended_at if cast_draft is not None else None
+                ),
+                bomb_planted_at=cast_draft.bomb_planted_at if cast_draft is not None else None,
+            )
+            supp = pending.supp
+            low_rate = self.series_low_rate or (
+                supp.frame_gap_ms is not None and supp.frame_gap_ms >= LOW_RATE_FRAME_GAP_MS
+            )
+            est = estimate_landing(
+                ability=supp.ability,
+                position=supp.position,
+                view=supp.view,
+                velocity=supp.velocity,
+                quality=supp.quality,
+                low_rate=low_rate,
+                map_bounds=pending.map_bounds,
+            )
+            utility_casts_out.append(
+                UtilityCastRecord(
+                    series_id=self.series_id,
+                    game_id=pending.game_id,
+                    grid_event_id=supp.grid_event_id,
+                    occurred_at=pending.occurred_at,
+                    round_number=pending.round_number,
+                    t_round_seconds=t_round_seconds,
+                    phase=phase,
+                    player_id=supp.player_id,
+                    team_id=pending.team_id,
+                    side=pending.side,
+                    character_id=pending.character_id,
+                    ability=supp.ability,
+                    slot=supp.slot,
+                    quality=supp.quality,
+                    low_rate=low_rate,
+                    cast_x=supp.position.x if supp.position is not None else None,
+                    cast_y=supp.position.y if supp.position is not None else None,
+                    cast_z=supp.position.z if supp.position is not None else None,
+                    view_x=supp.view.x if supp.view is not None else None,
+                    view_y=supp.view.y if supp.view is not None else None,
+                    view_z=supp.view.z if supp.view is not None else None,
+                    vel_x=supp.velocity.x if supp.velocity is not None else None,
+                    vel_y=supp.velocity.y if supp.velocity is not None else None,
+                    vel_z=supp.velocity.z if supp.velocity is not None else None,
+                    est_x=est.est_x,
+                    est_y=est.est_y,
+                    family=est.family,
+                    confidence=est.confidence,
+                    capped=est.capped,
+                )
+            )
+
+        damage_events_out = [
+            d for d in self.damage_events if d.game_id not in self.rolled_back_games
+        ]
+
         return SessionReplay(
             session_number=self.session_number,
             valid=valid,
@@ -652,6 +1030,8 @@ class _SessionAccumulator:
             player_rounds=player_rounds_out,
             purchases=list(self.purchases),
             rolled_back_games=set(self.rolled_back_games),
+            utility_casts=utility_casts_out,
+            damage_events=damage_events_out,
         )
 
 
@@ -659,6 +1039,8 @@ def replay_envelopes(
     series_id: str,
     envelopes: Iterable[dict[str, Any]],
     rosters: dict[tuple[str, str], dict[str, RosterEntry]] | None = None,
+    supplement_casts: dict[str, SupplementCast] | None = None,
+    series_low_rate: bool = False,
 ) -> ReplayResult:
     """Replay a stream of GRID envelopes, separating feed sessions and keeping only valid ones."""
     sessions: list[SessionReplay] = []
@@ -679,11 +1061,23 @@ def replay_envelopes(
                 if current is not None and current.seen_events > 0:
                     sessions.append(current.finalize())
                 session_counter += 1
-                current = _SessionAccumulator(series_id, session_counter, rosters)
+                current = _SessionAccumulator(
+                    series_id,
+                    session_counter,
+                    rosters,
+                    supplement_casts=supplement_casts,
+                    series_low_rate=series_low_rate,
+                )
                 continue
             if current is None:
                 session_counter += 1
-                current = _SessionAccumulator(series_id, session_counter, rosters)
+                current = _SessionAccumulator(
+                    series_id,
+                    session_counter,
+                    rosters,
+                    supplement_casts=supplement_casts,
+                    series_low_rate=series_low_rate,
+                )
             current.apply_event(occurred_at, event)
 
     if current is not None and current.seen_events > 0:
@@ -693,6 +1087,8 @@ def replay_envelopes(
     rounds_by_key: dict[tuple[str, int], RoundRecord] = {}
     econ_by_key: dict[tuple[str, int, str], TeamEconomyRecord] = {}
     player_rounds_by_key: dict[tuple[str, int, str], PlayerRoundRecord] = {}
+    utility_casts_by_key: dict[str, UtilityCastRecord] = {}
+    damage_events_out: list[DamageEventRecord] = []
 
     for session in valid_sessions:
         for r in session.rounds:
@@ -701,6 +1097,9 @@ def replay_envelopes(
             econ_by_key[(e.game_id, e.round_number, e.team_id)] = e
         for p in session.player_rounds:
             player_rounds_by_key[(p.game_id, p.round_number, p.player_id)] = p
+        for u in session.utility_casts:
+            utility_casts_by_key[u.grid_event_id] = u
+        damage_events_out.extend(session.damage_events)
 
     return ReplayResult(
         series_id=series_id,
@@ -709,4 +1108,6 @@ def replay_envelopes(
         rounds=list(rounds_by_key.values()),
         team_economy=list(econ_by_key.values()),
         player_rounds=list(player_rounds_by_key.values()),
+        utility_casts=list(utility_casts_by_key.values()),
+        damage_events=damage_events_out,
     )

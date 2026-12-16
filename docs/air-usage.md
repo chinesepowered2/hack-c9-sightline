@@ -2,6 +2,13 @@
 
 Credits and request metadata, newest first.
 
+## 2026-12-16 01:24 UTC (after task 2)
+
+- Junie task 2 usage: gemini-4-neon $1.9534 (21 calls), gpt-6-luna helpers $0.0141, gemini-3.5-flash-lite
+  $0.0018. Task total about $1.97, cumulative about $3.17 of the 10-credit allowance. No Anthropic models.
+- Larger task (estimator + validation + 9 new tests), longer prompt and more cache reads than task 1; tasks 3+
+  stay scoped to keep the remaining headroom for the web app.
+
 ## 2026-12-16 01:10 UTC (after task 1)
 
 - Junie task 1 usage (from --log-prompt-usage): gemini-4-neon $1.1890, gpt-6-luna helpers $0.0112,

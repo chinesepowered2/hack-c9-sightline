@@ -11,6 +11,7 @@ from typing import cast
 
 from sightline.ingest import run_ingest
 from sightline.meta import Scope, resolve_data_dir
+from sightline.validate import format_validation_table, run_validation
 
 DEFAULT_DB_PATH = Path("var/sightline.duckdb")
 
@@ -59,6 +60,35 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Path to the GRID starter data repository (overrides STL_DATA_DIR).",
     )
     ingest_parser.add_argument(
+        "--series-id",
+        action="append",
+        default=None,
+        help="Restrict ingest to specific series ID(s) (repeatable).",
+    )
+    ingest_parser.add_argument(
+        "--db",
+        type=Path,
+        default=DEFAULT_DB_PATH,
+        help="Path to the local DuckDB file.",
+    )
+
+    validate_parser = subparsers.add_parser(
+        "validate",
+        help="Validate landing estimates against ability damage events in DuckDB.",
+    )
+    validate_group = validate_parser.add_mutually_exclusive_group()
+    validate_group.add_argument(
+        "--ability",
+        type=str,
+        default=None,
+        help="Validate a single ability ID.",
+    )
+    validate_group.add_argument(
+        "--all",
+        action="store_true",
+        help="Validate all trap-like and observed arc abilities.",
+    )
+    validate_parser.add_argument(
         "--db",
         type=Path,
         default=DEFAULT_DB_PATH,
@@ -92,7 +122,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             scope=scope,
             limit=args.limit,
             workers=args.workers,
+            series_ids=args.series_id,
         )
+        return 0
+
+    if args.command == "validate":
+        target_ability: str | None = None if args.all else args.ability
+        stats = run_validation(db_path=args.db, ability=target_ability)
+        print(format_validation_table(stats))
         return 0
 
     parser.print_help(sys.stderr)

@@ -2,6 +2,28 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 2: utility casts, landing estimator, evidence validation (Junie task 2)
+
+- Junie implemented supplement streaming with GRID quality rules, an ability parameter table (families
+  place/arc/wall/self/other, every number marked "estimate, refined by validation"), a ray/projectile landing
+  estimator with confidence formula and map-bounds clipping, round-relative cast timing, ability-damage
+  capture, and `sightline validate` with a 70/30 v0 grid-search fit. Conductor reviewed the full diff and
+  re-ran 28 tests + ruff + mypy clean. Cost $1.97, no Anthropic models. Used IDE MCP get_file_problems (0 errors).
+- Full re-ingest on CODE_VERSION 0.2.0: 193 series, 9,862 rounds (identical round count to 0.1.0, no loss),
+  333,410 utility casts, 273,471 with estimates, 61,630 ability-damage rows (all with victim positions),
+  quality ok 99.6%, low-rate share 57% as expected for 2025 Americas-heavy data, 0 casts with null round.
+- Validation over all 193 series (damage-position proxy, an upper bound on placement error): shock-bolt
+  n=1885 median 13.1 m static, fit 2500 holdout 9.7 m; razorvine n=1441 fit 2600 holdout 10.0 m; snake-bite
+  n=1302 fit 2600 holdout 8.7 m; paint-shells n=1119 holdout 9.3 m; nanoswarm n=760 holdout 8.8 m; frag-ment
+  n=316 holdout 5.8 m; hot-hands n=113 holdout 5.8 m. Turret median 21.4 m reflects turret firing range, not
+  placement error: the victim stands wherever the turret shoots, up to its range away. Trapwire 14.8 m on
+  n=194 (trigger radius plus victim movement). Alarmbot/trademark/sonic-sensor have n=0 because they deal no
+  damage, so no damage-based evidence exists; their confidence stays prior-based and says so in the UI later.
+- Fit v0 hits the grid ceiling (2600) for most arc abilities: extend the search grid to 4000 in task 3.
+- Sampled reversal audit: zero "!" events in the two sampled series (2972883, 2855006); game rollback still
+  drops pending casts and damage rows (tested).
+- Qodana CI green on the pipeline code (run 49691329083).
+
 ## 2026-12-16 Milestone 1: pipeline foundation (Junie task 1, gemini-4-neon)
 
 - Junie wrote pipeline/ (streaming reader, replay with reversals/rollback/two-session handling, seed selection
@@ -11,8 +33,18 @@ Decisions, problems, what was verified. Newest first.
 - Economy classification uses post-buy loadoutValue captured at round-ended-freezetime (fallback: round start),
   thresholds eco < 10k, half < 25k, full >= 25k per team; round 1 and 13 are pistol. Round type per round uses
   the stronger team's buy; per-team types live in team_economy. Documented for methodology.
-- Full seed ingest (198 series: Cloud9, Cloud9 GC and all their opponents' matches) running after the commit.
+- Full seed ingest (198 series: Cloud9, Cloud9 GC and all their opponents' matches) ran clean:
+  193 series ingested, 9,862 rounds, 19,724 team-round economy rows, 98,640 player-round rows, 0 failures.
+  The 5 excluded series (2888824, 2888834, 2888835, 2934532, 2934546) have session_valid=false for every game
+  in meta/games.csv, so nothing valid was dropped. Reconciled against meta by the conductor, not just the log.
+  Rounds buy mix: half 8253, full 7871, pistol 1884, eco 1716 (team-rounds); 149 series 2025 + 44 series 2026.
+  Some rounds have 11 player rows (sixth-man/substitute appears in state); aggregation must group by player id,
+  not assume 10. Demo series 2972883: 46 rounds across 2 maps.
 - Qodana first run failed on bootstrap `cd pipeline` before pipeline existed; fixed with a guard (d356a7a).
+  Second failure: uv cache /root/.cache not writable in the scan container; fixed with UV_CACHE_DIR (a1db1d6).
+  Third failure: container Python is 3.12 and the exported requirements included sightline itself (needs
+  >=3.13); fixed with --no-emit-project (340e655). Qodana then passed on the full pipeline code (run
+  49691329083), real JetBrains inspections in CI, no token, no cloud.
 - Air note: with JUNIE_API_KEY exported per the owner's instruction, Junie talks to JetBrains AI directly, so
   `air gateway log` stays empty and `air limit` does not reflect that usage; credit tracking uses Junie's own
   cost output instead (docs/air-usage.md).

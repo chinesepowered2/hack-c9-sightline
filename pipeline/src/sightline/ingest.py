@@ -22,11 +22,14 @@ from sightline.meta import (
 )
 from sightline.reader import stream_envelopes
 from sightline.replay import (
+    DamageEventRecord,
     PlayerRoundRecord,
     RoundRecord,
     TeamEconomyRecord,
+    UtilityCastRecord,
     replay_envelopes,
 )
+from sightline.utility import is_low_rate_series, load_supplement_casts
 
 LOGGER = logging.getLogger("sightline.ingest")
 
@@ -40,6 +43,8 @@ class SeriesIngestOutput:
     rounds: list[RoundRecord]
     team_economy: list[TeamEconomyRecord]
     player_rounds: list[PlayerRoundRecord]
+    utility_casts: list[UtilityCastRecord]
+    damage_events: list[DamageEventRecord]
 
 
 @dataclass(frozen=True)
@@ -57,11 +62,15 @@ def _process_series_worker(
     games_meta: list[GameMeta],
     series_rosters: dict[tuple[str, str], dict[str, RosterEntry]],
 ) -> SeriesIngestOutput:
+    supplement_casts = load_supplement_casts(series_meta.supplement_path)
+    low_rate = is_low_rate_series(series_meta.event, series_meta.scheduled_start)
     envelopes = stream_envelopes(series_meta.feed_path)
     result = replay_envelopes(
         series_id=series_meta.series_id,
         envelopes=envelopes,
         rosters=series_rosters,
+        supplement_casts=supplement_casts,
+        series_low_rate=low_rate,
     )
     return SeriesIngestOutput(
         series_meta=series_meta,
@@ -69,6 +78,8 @@ def _process_series_worker(
         rounds=result.rounds,
         team_economy=result.team_economy,
         player_rounds=result.player_rounds,
+        utility_casts=result.utility_casts,
+        damage_events=result.damage_events,
     )
 
 
@@ -79,12 +90,17 @@ def run_ingest(
     limit: int | None = None,
     workers: int = 4,
     code_version: str = CODE_VERSION,
+    series_ids: list[str] | None = None,
 ) -> IngestSummary:
     """Stream selected VALORANT series in parallel and write derived tables to DuckDB."""
     series_index = load_val_series(data_dir)
     games = load_val_games(data_dir)
     rosters = load_val_rosters(data_dir)
     selected, games_by_series = select_series(series_index, games, scope=scope)
+
+    if series_ids:
+        wanted = set(series_ids)
+        selected = [s for s in selected if s.series_id in wanted]
 
     if limit is not None:
         selected = selected[:limit]
@@ -128,6 +144,8 @@ def run_ingest(
                     team_economy=output.team_economy,
                     player_rounds=output.player_rounds,
                     code_version=code_version,
+                    utility_casts=output.utility_casts,
+                    damage_events=output.damage_events,
                 )
                 ingested_series += 1
                 ingested_rounds += len(output.rounds)
@@ -161,6 +179,8 @@ def run_ingest(
                         team_economy=output.team_economy,
                         player_rounds=output.player_rounds,
                         code_version=code_version,
+                        utility_casts=output.utility_casts,
+                        damage_events=output.damage_events,
                     )
                     ingested_series += 1
                     ingested_rounds += len(output.rounds)
