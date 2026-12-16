@@ -1,0 +1,24 @@
+name: Qodana
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  qodana:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Qodana Scan (Python community linter, no token)
+        uses: JetBrains/qodana-action@v2026.3.2
+        with:
+          pr-mode: false
+          use-caches: true
+          upload-result: false
+          push-fixes: none
