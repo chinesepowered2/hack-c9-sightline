@@ -2,6 +2,21 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 1: pipeline foundation (Junie task 1, gemini-4-neon)
+
+- Junie wrote pipeline/ (streaming reader, replay with reversals/rollback/two-session handling, seed selection
+  from meta by team ID, DuckDB derived tables, parallel resumable ingest, pytest suite). Full diff reviewed by
+  the conductor; 18 tests, ruff and mypy re-run clean locally. Junie used the IDE MCP server for real
+  (get_file_problems on the two hardest files, 0 errors). Cost about $1.20, mostly gemini-4-neon; no Anthropic.
+- Economy classification uses post-buy loadoutValue captured at round-ended-freezetime (fallback: round start),
+  thresholds eco < 10k, half < 25k, full >= 25k per team; round 1 and 13 are pistol. Round type per round uses
+  the stronger team's buy; per-team types live in team_economy. Documented for methodology.
+- Full seed ingest (198 series: Cloud9, Cloud9 GC and all their opponents' matches) running after the commit.
+- Qodana first run failed on bootstrap `cd pipeline` before pipeline existed; fixed with a guard (d356a7a).
+- Air note: with JUNIE_API_KEY exported per the owner's instruction, Junie talks to JetBrains AI directly, so
+  `air gateway log` stays empty and `air limit` does not reflect that usage; credit tracking uses Junie's own
+  cost output instead (docs/air-usage.md).
+
 ## 2026-12-16 Stage 0 completed
 
 - Air CLI: owner signed in on the VM desktop; `air agents add junie` routes Junie through Air (port 19516).

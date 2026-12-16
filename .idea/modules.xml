@@ -3,6 +3,7 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/hack-c9-sightline.iml" filepath="$PROJECT_DIR$/.idea/hack-c9-sightline.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/sightline.iml" filepath="$PROJECT_DIR$/.idea/sightline.iml" />
     </modules>
   </component>
 </project>

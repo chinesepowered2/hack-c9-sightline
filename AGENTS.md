@@ -50,4 +50,6 @@ self-scouting with a predictability score. Built for the Cloud9 x JetBrains hack
 - Match nearby conventions; no inline comments unless asked; smallest change that fulfils the task.
 - Read the relevant `idea.md` section and `.junie/rules/` before writing a feature.
 - Run the task's acceptance tests and say exactly what you ran. Leave the tree clean (no scratch files).
-- The pipeline must be incremental and resumable: skip series already processed; one process per file.
+- The pipeline must be incremental and resumable: skip series already processed; one process per file. Bump
+  `CODE_VERSION` in `pipeline/src/sightline/__init__.py` whenever ingest or replay logic changes the derived rows,
+  so incremental runs reprocess affected series.

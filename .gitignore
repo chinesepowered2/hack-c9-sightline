@@ -11,6 +11,8 @@ build/
 __pycache__/
 *.pyc
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 coverage/
 test-results/
 playwright-report/
@@ -20,6 +22,7 @@ stl-hackathon-2026-grid-starter/
 *.zst
 *.jsonl
 # Decompressed copies or extracts built from the data
+pipeline/var/
 *.parquet
 *.sqlite
 *.duckdb
