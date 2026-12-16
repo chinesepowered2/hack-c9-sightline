@@ -4,6 +4,28 @@ Every Junie run: date, task, model, session id, files changed, tests, outcome, t
 Model rule: gemini-4-neon via JetBrains AI (owner's choice), custom:nexus only on owner instruction or quota
 exhaustion. Never an Anthropic model, never a mix.* preset.
 
+## 2026-12-16 02:46 UTC: Task 4, aggregate build + static export + policy test (gemini-4-neon)
+
+- Session: session-261216-024630-pfbr. Duration 873 s. Same pinned flags.
+- Task: post-buy inventory flags (has_operator/has_odin) + player_name on player_rounds, bomb_plant_x/y on
+  rounds, CODE_VERSION 0.4.0; build.py (48x48 cubes with fitted-v0 re-estimation, margins, numpy DBSCAN
+  fingerprints eps 350 cm min 4, op windows with <= 3 s stretch merging, aggression, hand-offs, pistol
+  tendencies, entropy self-scout, 96x96 density rasters, deterministic callouts from real plant positions);
+  counterplans.py (support >= 60% and >= 10 rounds, pure templates); export.py (compact JSON, size budget
+  40 MB with automatic patch/event pruning); test_export_policy.py enforcing docs/data-policy.md (top-level
+  allowlists, UUID scan of keys AND strings, bin-lattice checks, cluster support, 200k position-pair guard).
+- Models used (llmUsage): gemini-4-neon (27 calls, $2.8593), gpt-6-luna (82 calls, $0.0145),
+  gemini-3.5-flash-lite (1 call, $0.0020). No Anthropic models. Task total $2.876, cumulative about $8.11.
+- Tests: Junie 42 passed, ruff + mypy clean; conductor re-ran all three (42 passed in 97.8 s, clean).
+- Necessary test change disclosed: test_stub_subcommands_exit_2 asserted build/export exit 2 as stubs; the
+  task implements them, so Junie replaced it with test_build_and_export_subcommands_registered. All other
+  pre-existing tests unmodified. Conductor accepted this as inherent to the task.
+- Smoke export (2 series): 35 files, 1.63 MB total, largest file 277 KB, no pruning needed.
+- IDE MCP: get_file_problems on build.py and export.py, 0 errors (real MCP usage).
+- Outcome: accepted after review; full re-ingest on 0.4.0 in background, full export next.
+  Remaining Air/JetBrains headroom about $1.9: tasks 5/6 (web) may hit the quota; on quota errors the standing
+  instruction is to switch to custom:nexus (Fireworks), which the owner pre-authorized.
+
 ## 2026-12-16 01:34 UTC: Task 3, movement ticks + kills + Operator stretches (gemini-4-neon)
 
 - Session: session-261216-013447-1aol. Duration 816 s. Same pinned flags.

@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS rounds (
     bomb_planted_at VARCHAR,
     round_type VARCHAR,
     freezetime_ended_at VARCHAR,
+    bomb_plant_x DOUBLE,
+    bomb_plant_y DOUBLE,
     PRIMARY KEY (series_id, game_id, round_number)
 );
 
@@ -95,6 +97,9 @@ CREATE TABLE IF NOT EXISTS player_rounds (
     alive BOOLEAN,
     kills INTEGER,
     deaths INTEGER,
+    has_operator BOOLEAN DEFAULT FALSE,
+    has_odin BOOLEAN DEFAULT FALSE,
+    player_name VARCHAR,
     PRIMARY KEY (series_id, game_id, round_number, player_id)
 );
 
@@ -229,6 +234,15 @@ def open_db(db_path: Path) -> duckdb.DuckDBPyConnection:
     conn = duckdb.connect(str(db_path))
     conn.execute(SCHEMA_SQL)
     conn.execute("ALTER TABLE rounds ADD COLUMN IF NOT EXISTS freezetime_ended_at VARCHAR")
+    conn.execute("ALTER TABLE rounds ADD COLUMN IF NOT EXISTS bomb_plant_x DOUBLE")
+    conn.execute("ALTER TABLE rounds ADD COLUMN IF NOT EXISTS bomb_plant_y DOUBLE")
+    conn.execute(
+        "ALTER TABLE player_rounds ADD COLUMN IF NOT EXISTS has_operator BOOLEAN DEFAULT FALSE"
+    )
+    conn.execute(
+        "ALTER TABLE player_rounds ADD COLUMN IF NOT EXISTS has_odin BOOLEAN DEFAULT FALSE"
+    )
+    conn.execute("ALTER TABLE player_rounds ADD COLUMN IF NOT EXISTS player_name VARCHAR")
     conn.execute("ALTER TABLE games_meta ADD COLUMN IF NOT EXISTS map_name VARCHAR")
     conn.execute("ALTER TABLE games_meta ADD COLUMN IF NOT EXISTS map_min_x DOUBLE")
     conn.execute("ALTER TABLE games_meta ADD COLUMN IF NOT EXISTS map_max_x DOUBLE")
@@ -345,8 +359,8 @@ def write_series_transaction(
                     series_id, game_id, round_number, started_at, ended_at,
                     start_clock_seconds, end_clock_seconds, finished, winner_team_id,
                     team1_id, team1_side, team2_id, team2_side, bomb_planted_at,
-                    round_type, freezetime_ended_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    round_type, freezetime_ended_at, bomb_plant_x, bomb_plant_y
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     (
@@ -366,6 +380,8 @@ def write_series_transaction(
                         r.bomb_planted_at,
                         r.round_type,
                         r.freezetime_ended_at,
+                        r.bomb_plant_x,
+                        r.bomb_plant_y,
                     )
                     for r in rounds
                 ],
@@ -399,8 +415,9 @@ def write_series_transaction(
                 """
                 INSERT INTO player_rounds (
                     series_id, game_id, round_number, player_id, team_id,
-                    character_id, alive, kills, deaths
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    character_id, alive, kills, deaths,
+                    has_operator, has_odin, player_name
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     (
@@ -413,6 +430,9 @@ def write_series_transaction(
                         p.alive,
                         p.kills,
                         p.deaths,
+                        p.has_operator,
+                        p.has_odin,
+                        p.player_name,
                     )
                     for p in player_rounds
                 ],

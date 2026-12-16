@@ -16,11 +16,14 @@ HAS_DATA = (DATA_DIR / "val" / "series.csv").exists() and (DATA_DIR / "meta" / "
 
 
 @pytest.mark.parametrize("subcmd", ["build", "export"])
-def test_stub_subcommands_exit_2(subcmd: str, capsys: pytest.CaptureFixture[str]) -> None:
-    rc = main([subcmd])
+def test_build_and_export_subcommands_registered(
+    subcmd: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        main([subcmd, "--help"])
+    assert exc_info.value.code == 0
     captured = capsys.readouterr()
-    assert rc == 2
-    assert "not implemented yet" in captured.err
+    assert "--out" in captured.out
 
 
 @pytest.mark.skipif(not HAS_DATA, reason="STL_DATA_DIR not available")

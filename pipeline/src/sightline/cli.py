@@ -9,11 +9,15 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
+from sightline.build import build_aggregates
+from sightline.export import format_export_report, run_export
 from sightline.ingest import run_ingest
 from sightline.meta import Scope, resolve_data_dir
 from sightline.validate import format_validation_table, run_validation
 
 DEFAULT_DB_PATH = Path("var/sightline.duckdb")
+DEFAULT_BUILD_DIR = Path("var/build")
+DEFAULT_EXPORT_DIR = Path("web/public/data")
 
 
 def _configure_logging() -> None:
@@ -95,10 +99,50 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Path to the local DuckDB file.",
     )
 
-    subparsers.add_parser("build", help="Build derived tactical aggregates (not implemented yet).")
-    subparsers.add_parser(
+    build_parser = subparsers.add_parser(
+        "build",
+        help="Build derived tactical aggregates from DuckDB into typed build artifacts.",
+    )
+    build_parser.add_argument(
+        "--db",
+        type=Path,
+        default=DEFAULT_DB_PATH,
+        help="Path to the local DuckDB file.",
+    )
+    build_parser.add_argument(
+        "--out",
+        type=Path,
+        default=DEFAULT_BUILD_DIR,
+        help="Directory to write intermediate build artifacts.",
+    )
+    build_parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=None,
+        help="Optional GRID data directory for player display name fallback.",
+    )
+
+    export_parser = subparsers.add_parser(
         "export",
-        help="Export aggregate JSON files for web (not implemented yet).",
+        help="Export static aggregate JSON files for the web app.",
+    )
+    export_parser.add_argument(
+        "--db",
+        type=Path,
+        default=DEFAULT_DB_PATH,
+        help="Path to the local DuckDB file.",
+    )
+    export_parser.add_argument(
+        "--build",
+        type=Path,
+        default=DEFAULT_BUILD_DIR,
+        help="Directory containing build artifacts from `sightline build`.",
+    )
+    export_parser.add_argument(
+        "--out",
+        type=Path,
+        default=DEFAULT_EXPORT_DIR,
+        help="Output directory for static JSON exports (default: web/public/data).",
     )
     return parser
 
@@ -109,9 +153,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
-    if args.command in ("build", "export"):
-        print("not implemented yet", file=sys.stderr)
-        return 2
+    if args.command == "build":
+        summary = build_aggregates(
+            db_path=args.db,
+            out_dir=args.out,
+            data_dir=args.data_dir,
+        )
+        print(
+            f"Built aggregates: teams={summary.n_teams} maps={summary.n_maps} "
+            f"team_maps={summary.n_team_maps} counter_cards={summary.n_counter_cards} "
+            f"op_stretches={summary.raw_op_stretches}->{summary.merged_op_stretches} "
+            f"out={summary.artifact_path}"
+        )
+        return 0
+
+    if args.command == "export":
+        exp_summary = run_export(
+            build_dir=args.build,
+            out_dir=args.out,
+            db_path=args.db,
+        )
+        print(format_export_report(exp_summary))
+        return 0
 
     if args.command == "ingest":
         data_dir = resolve_data_dir(args.data_dir)

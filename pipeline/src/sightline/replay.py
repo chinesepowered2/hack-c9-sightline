@@ -51,6 +51,8 @@ class RoundRecord:
     bomb_planted_at: str | None
     round_type: RoundType
     freezetime_ended_at: str | None = None
+    bomb_plant_x: float | None = None
+    bomb_plant_y: float | None = None
 
 
 @dataclass(frozen=True)
@@ -119,7 +121,12 @@ class TeamEconomyRecord:
 
 @dataclass(frozen=True)
 class PlayerRoundRecord:
-    """Derived per-round per-player row for the DuckDB player_rounds table."""
+    """Derived per-round per-player row for the DuckDB player_rounds table.
+
+    has_operator and has_odin reflect the player's post-buy loadout at the
+    round-ended-freezetime checkpoint, falling back to the earliest inventory
+    checkpoint observed in that round if freezetime-end inventory is unavailable.
+    """
 
     series_id: str
     game_id: str
@@ -130,6 +137,9 @@ class PlayerRoundRecord:
     alive: bool
     kills: int
     deaths: int
+    has_operator: bool = False
+    has_odin: bool = False
+    player_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -269,7 +279,11 @@ class _RoundDraft:
     team_money: dict[str, int] = field(default_factory=dict)
     team_loadout: dict[str, int] = field(default_factory=dict)
     bomb_planted_at: str | None = None
+    bomb_plant_x: float | None = None
+    bomb_plant_y: float | None = None
     freezetime_ended_at: str | None = None
+    freezetime_inventory: dict[str, tuple[bool, bool]] = field(default_factory=dict)
+    earliest_inventory: dict[str, tuple[bool, bool]] = field(default_factory=dict)
     player_rounds: dict[str, PlayerRoundRecord] = field(default_factory=dict)
 
 
@@ -567,6 +581,49 @@ def _remove_item_from_player_inventory(
                         return
 
 
+def _extract_player_inventory_weapons(player: dict[str, Any]) -> tuple[bool, bool] | None:
+    """Return (has_operator, has_odin) from a player state dict, or None if inventory is absent."""
+    inv = player.get("inventory")
+    items: list[Any] | None = None
+    if isinstance(inv, dict):
+        raw_items = inv.get("items")
+        if isinstance(raw_items, list):
+            items = raw_items
+    elif isinstance(inv, list):
+        items = inv
+    if items is None:
+        return None
+    has_op = False
+    has_odin = False
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        item_id = str(it.get("id", "")).lower()
+        if item_id == "operator":
+            has_op = True
+        elif item_id == "odin":
+            has_odin = True
+    return has_op, has_odin
+
+
+def _capture_freezetime_inventory(draft: _RoundDraft, game: dict[str, Any]) -> None:
+    teams = game.get("teams")
+    if not isinstance(teams, list):
+        return
+    for team in teams:
+        if not isinstance(team, dict):
+            continue
+        players = team.get("players")
+        if not isinstance(players, list):
+            continue
+        for player in players:
+            if not isinstance(player, dict) or player.get("id") is None:
+                continue
+            weapons = _extract_player_inventory_weapons(player)
+            if weapons is not None:
+                draft.freezetime_inventory[str(player["id"])] = weapons
+
+
 def _capture_team_economy(draft: _RoundDraft, game: dict[str, Any]) -> None:
     teams = game.get("teams")
     if not isinstance(teams, list):
@@ -636,6 +693,18 @@ def _capture_player_rounds(
             if alive_raw is None:
                 alive_raw = game_player.get("alive", False)
 
+            raw_name = game_player.get("name") or player.get("name")
+            player_name = (
+                str(raw_name).strip() if isinstance(raw_name, str) and raw_name.strip() else None
+            )
+
+            inv_flags = draft.freezetime_inventory.get(pid)
+            if inv_flags is None:
+                inv_flags = draft.earliest_inventory.get(pid)
+            if inv_flags is None:
+                inv_flags = _extract_player_inventory_weapons(game_player)
+            has_op, has_odin = inv_flags if inv_flags is not None else (False, False)
+
             draft.player_rounds[pid] = PlayerRoundRecord(
                 series_id=draft.series_id,
                 game_id=draft.game_id,
@@ -646,6 +715,9 @@ def _capture_player_rounds(
                 alive=bool(alive_raw),
                 kills=_as_int(player.get("kills"), default=0),
                 deaths=_as_int(player.get("deaths"), default=0),
+                has_operator=has_op,
+                has_odin=has_odin,
+                player_name=player_name,
             )
 
 
@@ -719,7 +791,7 @@ class _SessionAccumulator:
         elif event_type == "round-ended-freezetime":
             self._handle_freezetime_end(game, event, occurred_at)
         elif event_type == "player-completed-plantBomb":
-            self._handle_bomb_plant(game_id, occurred_at)
+            self._handle_bomb_plant(game_id, event, occurred_at)
         elif event_type == "team-won-round":
             self._handle_team_won_round(game_id, event)
         elif event_type == "game-ended-round":
@@ -799,17 +871,14 @@ class _SessionAccumulator:
                     else:
                         self.player_context_cache[key] = (tid, side_str, char_id)
 
-                inv = player.get("inventory")
-                if isinstance(inv, dict):
-                    items = inv.get("items")
-                    if isinstance(items, list):
-                        has_op = any(
-                            isinstance(it, dict) and str(it.get("id", "")).lower() == "operator"
-                            for it in items
-                        )
-                        timeline = self.op_inv_timeline.setdefault(key, [])
-                        if not timeline or timeline[-1][1] != has_op:
-                            timeline.append((dt, has_op))
+                weapons = _extract_player_inventory_weapons(player)
+                if weapons is not None:
+                    has_op, _has_odin = weapons
+                    if draft is not None and pid not in draft.earliest_inventory:
+                        draft.earliest_inventory[pid] = weapons
+                    timeline = self.op_inv_timeline.setdefault(key, [])
+                    if not timeline or timeline[-1][1] != has_op:
+                        timeline.append((dt, has_op))
 
                 alive_raw = player.get("alive")
                 alive = True if alive_raw is None else bool(alive_raw)
@@ -951,6 +1020,7 @@ class _SessionAccumulator:
         if draft.freezetime_ended_at is None and occurred_at is not None:
             draft.freezetime_ended_at = occurred_at
         _capture_team_economy(draft, game)
+        _capture_freezetime_inventory(draft, game)
 
     def _lookup_player_context(
         self,
@@ -1154,13 +1224,35 @@ class _SessionAccumulator:
                 self.pending_kills.pop(idx)
                 return
 
-    def _handle_bomb_plant(self, game_id: str, occurred_at: str | None) -> None:
+    def _handle_bomb_plant(
+        self,
+        game_id: str,
+        event: dict[str, Any],
+        occurred_at: str | None,
+    ) -> None:
         round_number = self.current_round_by_game.get(game_id)
         if round_number is None:
             return
         draft = self.rounds.get((game_id, round_number))
-        if draft is not None and draft.bomb_planted_at is None:
+        if draft is None:
+            return
+        if draft.bomb_planted_at is None:
             draft.bomb_planted_at = occurred_at
+        if draft.bomb_plant_x is None or draft.bomb_plant_y is None:
+            actor = event.get("actor")
+            if isinstance(actor, dict):
+                actor_state = actor.get("state")
+                if isinstance(actor_state, dict):
+                    game_state = actor_state.get("game")
+                    if isinstance(game_state, dict):
+                        pos = game_state.get("position")
+                        if (
+                            isinstance(pos, dict)
+                            and _is_num(pos.get("x"))
+                            and _is_num(pos.get("y"))
+                        ):
+                            draft.bomb_plant_x = float(pos["x"])
+                            draft.bomb_plant_y = float(pos["y"])
 
     def _handle_team_won_round(self, game_id: str, event: dict[str, Any]) -> None:
         round_number = self.current_round_by_game.get(game_id)
@@ -1246,6 +1338,8 @@ class _SessionAccumulator:
                     bomb_planted_at=draft.bomb_planted_at,
                     round_type=round_type,
                     freezetime_ended_at=draft.freezetime_ended_at,
+                    bomb_plant_x=draft.bomb_plant_x,
+                    bomb_plant_y=draft.bomb_plant_y,
                 )
             )
 

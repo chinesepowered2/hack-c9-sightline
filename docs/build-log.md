@@ -2,6 +2,26 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-16 Milestone 4: aggregate build, static export, policy enforcement (Junie task 4)
+
+- build/export CLI implemented: 48x48 utility cubes per team-map (fitted v0 from validation flows into
+  exported landing weights), margins for denominators, DBSCAN setup fingerprints (eps 350 cm, min 4 casts),
+  Op profiles (buy/possession rates from post-buy inventory, 0-20/20-40/40+ windows on merged stretches,
+  aggression via spawn-half centroids, hand-offs <= 15 s), pistol tendencies, deterministic counter cards
+  (>= 60% support, >= 10 rounds), self-scout normalized entropy, 96x96 log-density map rasters, callouts
+  anchored on REAL bomb-plant coordinates (k-means k=2, deterministic A/B labeling convention documented:
+  higher x+y is "A site").
+- Export policy test is strict: per-file top-level key allowlists, UUID scan over keys and string values,
+  every cell coordinate must sit on the bin lattice, cluster support >= 4, per-file position-pair guard
+  200k, manifest min sample 8. This is the automated docs/data-policy.md gate.
+- Smoke export over 2 series: 35 files, 1.63 MB, largest 277 KB, zero pruning. Conductor re-ran 42 tests +
+  ruff + mypy clean. Task cost $2.88 (cumulative $8.11 of 10 credits); IDE MCP used, 0 errors.
+- Disclosed test change: the build/export stub test (asserted exit 2) was replaced with a registration test
+  because the task implements those commands; everything else untouched, rationale in docs/junie-log.md.
+- Full re-ingest on CODE_VERSION 0.4.0 running in background (post-buy inventory flags), full build+export
+  to web/public/data next; web task 5 starts in parallel on smoke data (web-only edits, no pipeline race).
+- docs/methodology.md and demo/script.md drafted with real numbers and the demo shot list.
+
 ## 2026-12-16 Milestone 3: movement ticks, kills, Operator possession (Junie task 3)
 
 - Junie added map metadata capture (13 maps incl. corrode and summit from 2026 pools, bounds on all 471
@@ -42,7 +62,8 @@ Decisions, problems, what was verified. Newest first.
 - Fit v0 hits the grid ceiling (2600) for most arc abilities: extend the search grid to 4000 in task 3.
 - Sampled reversal audit: zero "!" events in the two sampled series (2972883, 2855006); game rollback still
   drops pending casts and damage rows (tested).
-- Qodana CI green on the pipeline code (run 49691329083) and on milestone 2 (run 49693961954).
+- Qodana CI green on the pipeline code (run 49691329083), on milestone 2 (run 49693961954) and on
+  milestone 3 (run 49704268603).
 
 ## 2026-12-16 Milestone 1: pipeline foundation (Junie task 1, gemini-4-neon)
 
