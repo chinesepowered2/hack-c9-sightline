@@ -10,7 +10,10 @@ Decisions, problems, what was verified. Newest first.
   (application/gzip, raw bytes, correct for the client-side decompressor); both videos resolve via
   YouTube oembed. Links filled in README, AI_SHOWCASE and docs/devpost.md (bonus link included);
   needs-user collapsed to the Devpost submission itself. Self-review Presentation raised 8 -> 9
-  (mean 8.6) now that the public-links gap it named is closed. Repo visibility unchanged (private).
+  (mean 8.6) now that the public-links gap it named is closed. Later on 2026-12-17 the owner made
+  the GitHub mirror public (the M13 note about a private mirror was true when written); verified
+  anonymously that the README, links and screens render for judges. The release-asset upload still
+  needs the owner's GitHub session, the VM has no github.com credentials.
 
 ## 2026-12-16 Milestone 13: videos, self-review, final docs (conductor)
 
