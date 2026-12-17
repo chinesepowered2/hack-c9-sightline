@@ -2,10 +2,11 @@
 
 Tactical scouting for Cloud9 VALORANT: official GRID match data, turned into decisions a coach can make before the next map.
 
-**Live site:** https://hack-c9-sightline.vercel.app
-**Demo video (2:45):** https://www.youtube.com/watch?v=kfG2USSP5eA
+- **Live site:** https://hack-c9-sightline.vercel.app
+- **Demo video (2:45):** https://www.youtube.com/watch?v=kfG2USSP5eA
+- **How agents built it (0:48):** https://www.youtube.com/watch?v=p7pigz90pH4
 
-VALORANT coaches spend hours of VOD review to answer two questions: where does the opponent's Sentinel put their utility, and where does their Operator hold in the first 20 seconds? Sightline answers both from official GRID event data, on maps drawn from the position data itself, with every number carrying its denominator and every thin sample visibly badged. Five linked views (Utility Atlas, Op Profiler, printable Scouting Report, Counter Plan, Self-Scout) cover the full prep loop for Cloud9's VCT and Game Changers rosters. The whole product is a static site: 7 MB of precomputed aggregates, no server, no keys, works offline once loaded.
+VALORANT coaches spend hours of VOD review to answer two questions: where does the opponent's Sentinel put their utility, and where does their Operator hold in the first 20 seconds? Sightline answers both from official GRID event data, on maps drawn from the position data itself, with every number carrying its denominator and every thin sample visibly badged. Five linked views (Utility Atlas, Op Profiler, printable Scouting Report, Counter Plan, Self-Scout) cover the full prep loop for Cloud9's VCT and Game Changers rosters. For the staff, an evening of VOD becomes a five-minute read and a printed page to bring to the server, from a static site with no backend and no keys.
 
 ## What it found (real data, real denominators)
 
@@ -25,7 +26,7 @@ Coverage: **193 series, 471 games, 9,862 rounds, 55 teams, 13 maps** (Cloud9, Cl
 | Counter Plan | Deterministic cards from the data: "clear A site toxic-screen before execute", gated at support >= 60% and >= 10 rounds, each with its utility answer |
 | Self-Scout | Cloud9's own tendencies with a predictability score (setup entropy), so the staff sees what the opponent's scout sees |
 
-Filters live in the URL, so a coach can paste a link to exactly the situation they mean. Color scales are color-blind-safe, every control is keyboard-reachable, and maps are drawn from position-density rasters, no Riot artwork.
+Filters live in the URL, so a coach can paste a link to exactly the situation they mean. Color scales are color-blind-safe, every control is keyboard-reachable, and maps are drawn from position-density rasters, no Riot artwork. The whole app is 7 MB of precomputed aggregates and works offline once loaded.
 
 ## Screens
 
@@ -76,7 +77,7 @@ The demo story is a real prep session: Cloud9 GC scouts FlyQuest Red, their most
 
 ```mermaid
 flowchart LR
-    subgraph GRID official data
+    subgraph GRIDdata [GRID official data]
         A[Series feeds .jsonl.zst] 
         B[val-ability-supplements]
     end
