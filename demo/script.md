@@ -44,5 +44,5 @@ screen does not show.
    like Jazzyk1ns). Same verification passed for the vertical cut (5/5 windows, 0.917-1.000).
 4. Encoded H.264 + AAC, faststart, measured -16.0 LUFS integrated, 2:45 total. demo/thumbnail.png is
    1280x720. Vertical cut: demo/ai-workflow.mp4, 48 s, 1080x1920, scripts in
-   scripts/assemble-demo.py and scripts/assemble-vertical.py. Upload steps live in docs/needs-user.md
-   (YouTube plus a GitHub release; the VM has no github.com credentials).
+   scripts/assemble-demo.py and scripts/assemble-vertical.py. Published by the owner on 2026-12-17;
+   the YouTube and live-site links are at the top of README.md.

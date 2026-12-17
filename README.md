@@ -2,8 +2,8 @@
 
 Tactical scouting for Cloud9 VALORANT: official GRID match data, turned into decisions a coach can make before the next map.
 
-<!-- LIVE_URL -->
-<!-- VIDEO_URL -->
+**Live site:** https://hack-c9-sightline.vercel.app
+**Demo video (2:45):** https://www.youtube.com/watch?v=kfG2USSP5eA
 
 VALORANT coaches spend hours of VOD review to answer two questions: where does the opponent's Sentinel put their utility, and where does their Operator hold in the first 20 seconds? Sightline answers both from official GRID event data, on maps drawn from the position data itself, with every number carrying its denominator and every thin sample visibly badged. Five linked views (Utility Atlas, Op Profiler, printable Scouting Report, Counter Plan, Self-Scout) cover the full prep loop for Cloud9's VCT and Game Changers rosters. The whole product is a static site: 7 MB of precomputed aggregates, no server, no keys, works offline once loaded.
 

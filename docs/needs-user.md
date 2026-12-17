@@ -1,38 +1,21 @@
 # Needs the owner
 
-Newest first. Only things that need you. The build is done: final code, data, docs and media are pushed.
+Newest first. Only things that need you. The build is done and deployed; links are live in the docs.
 
-## 1. Publish the two videos, then paste the links
+## 1. Submit on Devpost
 
-Rendered files (attached in the thread, also on the VM under `demo/`, git-ignored by design):
+Paste `docs/devpost.md` (it now carries the live URL, the demo video link and the bonus AI-workflow
+link), and upload the gallery images: `docs/screenshots/*.png` plus `demo/thumbnail.png` (attached
+in the thread). Optionally attach the mp4s to a GitHub release of the mirror repo as the brief's
+release-asset copy; the YouTube links already satisfy the video requirement.
 
-- `demo/video.mp4` (2:45, 1920x1080, H.264+AAC, captions verified against the render)
-- `demo/ai-workflow.mp4` (0:48, 1080x1920, the bonus-prize AI story)
-- `demo/thumbnail.png` (1280x720, for the YouTube upload)
-
-Upload `video.mp4` to YouTube (public or unlisted, whichever the submission allows) and put both mp4s on
-a GitHub release of the mirror repo (the brief asks for the mp4 as a release asset; this VM has no
-github.com credentials and git.capy.ai exposes no release API). Then fill:
-
-- `README.md`: the `<!-- LIVE_URL -->` and `<!-- VIDEO_URL -->` comment lines near the top
-- `AI_SHOWCASE.md`: the `<!-- AI_WORKFLOW_VIDEO_URL -->` line
-- `docs/devpost.md`: the video link, and upload `docs/screenshots/*.png` + `demo/thumbnail.png` as the
-  Devpost gallery
-
-## 2. Deploy `web/` now
-
-The final push is done. `docs/deploy.md` has the build command, output directory, static-host settings
-and the `.gz` note; the verify section walks FlyQuest Red on Haven. Deploy the current `main`, send me
-the URL, and I will fill the live-URL line. All footage and screenshots were captured from the same
-built `dist/` you will deploy, so nothing needs re-recording after deploy.
-
-## 3. Optional: top up JetBrains AI credits to put Junie back on the keyboard
+## 2. Optional: top up JetBrains AI credits to put Junie back on the keyboard
 
 The 10-credit AI allowance ran out after all six feature milestones ($13.12 metered). The pre-authorized
 fallback (Fireworks Nexus) reviews code but produced zero edits in two scoped implementation runs, so the
 conductor implemented the review fixes directly. No action needed; the work is complete without it.
 
-## 4. GRID license: turn off input retention/training in the tools only you control
+## 3. GRID license: turn off input retention/training in the tools only you control
 
 The data license requires opting out of training on or retaining inputs wherever a toggle exists. Done on the VM:
 Air CLI consent completed with optional analytics OFF, JetBrains IDE data sharing set to "Don't Send", Junie runs
@@ -49,5 +32,9 @@ Your part (accounts and any local sessions):
 
 ## Done
 
+- Videos published and site deployed by you on 2026-12-17: demo https://www.youtube.com/watch?v=kfG2USSP5eA,
+  AI workflow https://www.youtube.com/watch?v=p7pigz90pH4, live site https://hack-c9-sightline.vercel.app.
+  All three verified from the VM (pages resolve, aggregates and .gz assets serve correctly); links are
+  filled in README.md, AI_SHOWCASE.md and docs/devpost.md.
 - JetBrains sign-in for Air CLI: completed by you on the VM desktop on 2026-12-16. Air is connected (Nelson Lai),
   Junie is routed through Air, quota visible via `air limit` (10.00 credits for Dec 15 to Jan 14 at setup time).

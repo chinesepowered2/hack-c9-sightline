@@ -5,7 +5,7 @@ it cost, what failed, and what a person decided. Every number below comes from c
 ([docs/junie-log.md](docs/junie-log.md), [docs/air-usage.md](docs/air-usage.md),
 [docs/build-log.md](docs/build-log.md)) and the git history.
 
-<!-- AI_WORKFLOW_VIDEO_URL -->
+**AI workflow video (0:48, vertical):** https://www.youtube.com/watch?v=p7pigz90pH4
 
 ## The crew
 

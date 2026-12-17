@@ -2,6 +2,12 @@
 
 Ready to paste. Category 1 (VAL/GC): VALORANT Tactical Scouting, Utility Placement & Operator Profiler.
 
+## Links
+
+- Live site: https://hack-c9-sightline.vercel.app
+- Demo video (2:45): https://www.youtube.com/watch?v=kfG2USSP5eA
+- Bonus prize, AI workflow video (0:48): https://www.youtube.com/watch?v=p7pigz90pH4
+
 ## Project name
 
 Sightline

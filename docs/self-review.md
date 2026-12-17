@@ -3,7 +3,7 @@
 Written as a judge would read it, after milestone 13. Scores are out of 10, equal weight per the brief.
 Weakest first is the fix order; what was changed in response is listed under each score.
 
-## Presentation: 8/10 (was the weakest, fixed first)
+## Presentation: 9/10 (was the weakest at 8, fixed first)
 
 Works: the 2:45 demo tells the coached story end to end (problem, Atlas with a real 65/88 fingerprint,
 Op windows, a 21/21 counter card, the printable dossier, self-scout, JetBrains end card), narration is a
@@ -13,11 +13,12 @@ tells the AI story with real terminal receipts. The README leads with measured r
 table, per-tool sections, an architecture diagram and no caveats; Devpost text is paste-ready.
 
 Fixed during this review: the README had no visuals, so a Screens section with three 1920x1080
-screenshots was added; a titled 1280x720 thumbnail was rendered for the video upload.
+screenshots was added; a titled 1280x720 thumbnail was rendered. The public links landed on 2026-12-17
+(live site plus both YouTube videos, verified from the VM) and are filled in README, AI_SHOWCASE and
+Devpost, which closed the gap this section previously flagged.
 
-What keeps it from 9-10: the live URL and public video links are the owner's to create (deploy plus
-YouTube upload); until then the top-of-README link lines are placeholders. Everything needed for those
-two steps is attached and listed in docs/needs-user.md.
+What keeps it from 10: no coached audience test of the pitch itself yet; the video is a screencast
+story, not a produced film.
 
 ## Design: 8/10
 
@@ -72,10 +73,10 @@ precision); the two Nexus implementation attempts never landed diffs (the conduc
 |---|---|
 | Technological Implementation | 9 |
 | Potential Impact | 9 |
+| Presentation | 9 |
 | Design | 8 |
 | Quality of the Idea | 8 |
-| Presentation | 8 |
-| Equal-weight mean | 8.4 |
+| Equal-weight mean | 8.6 |
 
 The four yes/no gates from the brief: a coach could prep FlyQuest Red with this today (yes); both judge
 example insights appear with real denominators (yes); JetBrains work is real, visible and receipted

@@ -2,6 +2,16 @@
 
 Decisions, problems, what was verified. Newest first.
 
+## 2026-12-17 Milestone 14: public links (conductor)
+
+- Owner deployed and published: live site https://hack-c9-sightline.vercel.app, demo video
+  https://www.youtube.com/watch?v=kfG2USSP5eA, AI workflow https://www.youtube.com/watch?v=p7pigz90pH4.
+  Verified from the VM before linking: site serves the app title, manifest and .gz aggregates
+  (application/gzip, raw bytes, correct for the client-side decompressor); both videos resolve via
+  YouTube oembed. Links filled in README, AI_SHOWCASE and docs/devpost.md (bonus link included);
+  needs-user collapsed to the Devpost submission itself. Self-review Presentation raised 8 -> 9
+  (mean 8.6) now that the public-links gap it named is closed. Repo visibility unchanged (private).
+
 ## 2026-12-16 Milestone 13: videos, self-review, final docs (conductor)
 
 - Main demo `demo/video.mp4` rendered at exactly 2:45: six page-only Playwright scene captures
